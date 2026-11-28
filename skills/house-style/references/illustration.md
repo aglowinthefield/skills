@@ -1,6 +1,6 @@
 # Drawn hand
 
-Tom's software borrows hierarchy and a drawn hand from two illustrators, [izm_ni](https://x.com/izm_ni) (his favourite) and [mmqz8](https://x.com/mmqz8), with Alice's Today page as the reference build (the [hub's reference build](https://aglowinthefield.github.io/house/#reference)). Take their hierarchy and hand, not their characters.
+Tom's software borrows hierarchy and a drawn hand from two illustrators, [izm_ni](https://x.com/izm_ni) (his favourite) and [mmqz8](https://x.com/mmqz8), with Topiary's Today page as the reference build (the [hub's reference build](https://aglowinthefield.github.io/house/#reference)). Take their hierarchy and hand, not their characters.
 
 ## What they do
 
@@ -25,7 +25,7 @@ Pen marks point at something true and actionable, such as the oldest card waitin
 | Trait | Rule |
 | --- | --- |
 | Loud and quiet | One page title in the display face, about five times the body size (76px over 14px). Under it, small print in tracked monospace capitals: the date, the tallies. Rows and lists stay dense. |
-| A figure | An app with a character (Alice) shows her as a large line drawing beside the content, cropped by the page edge. She speaks in one bubble per view, saying the single most useful thing on the page. |
+| A figure | An app with a character, as Topiary has, shows the character as a large line drawing beside the content, cropped by the page edge. The character speaks in one bubble per view, saying the single most useful thing on the page. |
 | Line before fill | Inputs and buttons are outlined with a 3px radius; rows split on hairlines; the sidebar has no filled pills. |
 | Controls stay controls | The primary action is solid ink, or outlined with a 2px hard offset shadow when it repeats on every row. Secondary actions are outlined. Tertiary actions are underlined text. Hover fills with ink; focus shows a ring. |
 | Overlap | The figure and her bubble may cross empty space and the page edge. They never cover text or a control. |
