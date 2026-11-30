@@ -4,7 +4,7 @@ House-style palettes come from the tradition of editor and terminal themes built
 
 | Reference | What it teaches |
 | --- | --- |
-| [Compline and Lauds](https://github.com/joshuablais/compline) (Joshua Blais) | The quiet end: hues "as whispers of the same tone", accent saturation 9 to 27%. Closest to Tom's own work. |
+| [Compline and Lauds](https://github.com/joshuablais/compline) (Joshua Blais) | The quiet end: hues "as whispers of the same tone", accent saturation 9 to 27%. Closest to the house style. |
 | [Everforest](https://github.com/sainnhe/everforest) (sainnhe) | Warm green-grey, soft contrast that still reads. |
 | [Gruvbox](https://github.com/morhetz/gruvbox) (morhetz) | The loud end of the tradition: retro warmth, accents up to full saturation, still on a lifted dark ground. |
 | [Base16](https://github.com/tinted-theming/home) | The structure: a short neutral ramp plus eight accents, each with a fixed meaning. |
