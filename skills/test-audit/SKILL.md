@@ -1,6 +1,6 @@
 ---
 name: test-audit
-description: Hold a repo's tests to Tom's testing principles. Gates every test an agent adds or changes, and audits an existing suite for tests that wait on real time, slow tests, flaky tests, tests that pin implementation, and lifecycles whose states no test reaches. Fixes that keep coverage land straight away; deletions wait for review. Use when writing or changing tests, when asked to "audit tests", "why is the suite slow", "find flaky tests", "/test-audit", or before adding CI machines.
+description: Hold a repo's tests to the Verification principles in PHILOSOPHY.md. Gates every test an agent adds or changes, and audits an existing suite for tests that wait on real time, slow tests, flaky tests, tests that pin implementation, and lifecycles whose states no test reaches. Fixes that keep coverage land straight away; deletions wait for review. Use when writing or changing tests, when asked to "audit tests", "why is the suite slow", "find flaky tests", "/test-audit", or before adding CI machines.
 ---
 
 # Test audit

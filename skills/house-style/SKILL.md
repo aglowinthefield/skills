@@ -1,6 +1,6 @@
 ---
 name: house-style
-description: Tom's house style for every UI, terminal CLIs included. Use when building, restyling, reviewing or polishing an interface or a CLI's help and output, choosing fonts or colours, or writing a repo's DESIGN.md. Load it before any other design skill; it wins where they disagree.
+description: A house style for every UI, terminal CLIs included. Use when building, restyling, reviewing or polishing an interface or a CLI's help and output, choosing fonts or colours, or writing a repo's DESIGN.md. Load it before any other design skill; it wins where they disagree.
 ---
 
 # House style
@@ -60,7 +60,7 @@ Apps used to get work done: Topiary, dashboards, admin screens, desktop apps.
 - `tabular-nums` on numeric columns; monospace for IDs, hashes, paths and timestamps.
 - Every primary action has a keyboard shortcut, shown in its tooltip or menu item.
 - Ink and pen, the page title, the figure and control styles follow [references/illustration.md](references/illustration.md). Rows stay dense; the hand goes around the data, never into it.
-- A Cmd+K command palette belongs in tools Tom fully owns once there are enough commands or objects that menus slow him down. Shared or team repos (silk-remix, for example) follow their own conventions.
+- A Cmd+K command palette belongs in tools you fully own once there are enough commands or objects that menus slow you down. Shared or team repos (silk-remix, for example) follow their own conventions.
 - A density setting (compact, comfortable, cozy) and a theme picker are for tools used all day. Treat the theme picker as a stretch goal.
 
 ### Reading sites
@@ -85,7 +85,7 @@ Personal pages, notes, catalogues: bookspell is the reference.
 
 When a repo has no tokens yet:
 
-- Fonts: pick from [references/fonts.md](references/fonts.md). Go outside it only when Tom asks.
+- Fonts: pick from [references/fonts.md](references/fonts.md). Go outside it only when the user asks.
 - Colour: design the repo's own palette in the tradition described in [references/colour.md](references/colour.md). Its reference themes show the feel; they are not palettes to copy.
 
 ## DESIGN.md

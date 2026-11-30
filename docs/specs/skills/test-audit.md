@@ -51,4 +51,4 @@ One audit runs the suite at least once with timing, plus about 20 local reruns o
 ## Decided beyond the criteria
 
 - Name: `test-audit`. ClearStack's skill of that name is removed; rules worth keeping from it are folded in here.
-- Languages and runners: whatever the repo uses. The skill names how to mock time in the four stacks Tom's repos use (JavaScript and TypeScript, Rust, Swift, Python); for anything else the audit works it out from the repo.
+- Languages and runners: whatever the repo uses. The skill names how to mock time in four stacks (JavaScript and TypeScript, Rust, Swift, Python); for anything else the audit works it out from the repo.

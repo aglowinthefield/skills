@@ -1,6 +1,6 @@
 # Command-line tools
 
-The help and output of Tom's CLIs: `topiary`, `unconscious` and `impression` share one layout, so they look like a set. Copy [cli-help.ts](cli-help.ts) into the repo (it has no dependencies) and keep the tool's own commands in a registry next to it. Each tool keeps its copy; there is no shared package.
+The help and output of house-style CLIs: `topiary`, `unconscious` and `impression` share one layout, so they look like a set. Copy [cli-help.ts](cli-help.ts) into the repo (it has no dependencies) and keep the tool's own commands in a registry next to it. Each tool keeps its copy; there is no shared package.
 
 ## Help
 

@@ -1,6 +1,6 @@
 # Colour tradition
 
-Tom's palettes come from the tradition of editor and terminal themes built for reading code for hours. Four themes mark it: Compline, Everforest, Gruvbox and the Base16 system. They are references for the feel, not palettes to copy. Each repo designs its own palette in this tradition and records it in `DESIGN.md`.
+House-style palettes come from the tradition of editor and terminal themes built for reading code for hours. Four themes mark it: Compline, Everforest, Gruvbox and the Base16 system. They are references for the feel, not palettes to copy. Each repo designs its own palette in this tradition and records it in `DESIGN.md`.
 
 | Reference | What it teaches |
 | --- | --- |
@@ -21,7 +21,7 @@ Measured in HSL (hue, saturation, lightness) across the four:
 
 ## Building a palette in the tradition
 
-1. Choose where on the quiet-to-loud range the product sits. Tools Tom lives in lean toward Compline.
+1. Choose where on the quiet-to-loud range the product sits. Tools someone lives in all day lean toward Compline.
 2. Set the dark ground and its warm text first, then the light pair as paper and ink.
 3. Build the neutral ramp, one role per step: `background`, `surface`, `border`, `text-faint`, `text-muted`, `text`.
 4. Add accents only for meanings the product has, in one lightness band. Base16's slots give the usual set: `danger`, `warning`, `attention`, `success`, `info`, `running`, `other`.

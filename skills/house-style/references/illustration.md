@@ -1,6 +1,6 @@
 # Drawn hand
 
-Tom's software borrows hierarchy and a drawn hand from two illustrators, [izm_ni](https://x.com/izm_ni) (his favourite) and [mmqz8](https://x.com/mmqz8), with Topiary's Today page as the reference build (the [hub's reference build](https://aglowinthefield.github.io/house/#reference)). Take their hierarchy and hand, not their characters.
+House-style software borrows hierarchy and a drawn hand from two illustrators, [izm_ni](https://x.com/izm_ni) (the main one) and [mmqz8](https://x.com/mmqz8), with Topiary's Today page as the reference build (the [hub's reference build](https://aglowinthefield.github.io/house/#reference)). Take their hierarchy and hand, not their characters.
 
 ## What they do
 
