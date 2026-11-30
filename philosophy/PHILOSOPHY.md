@@ -61,9 +61,10 @@ Holistic tests survive refactors and say what matters. A wall of unit tests burn
 **Every behaviour change carries a test.**
 - Topiary's README requires a regression test for each changed behaviour.
 
-**Tests wait on conditions, not the clock.** Wait on the actual condition, or drive fake timers. CI and agents run many workers at once, so a fixed sleep turns into a flaky test.
+**Tests never wait on real time.** Every delay, timeout, retry and poll runs on mocked time the test advances instantly, and a browser test waits on the event itself. CI and agents run many workers at once, so a wall-clock wait turns into a flaky test, and a slow suite gets skipped.
 - Topiary's UI tests wait with Playwright's `waitFor` and retrying assertions.
 - Pi's `no-sleep` extension blocks bare sleeps.
+- The `test-audit` skill enforces these Verification rules on any repo.
 
 **Tests are never the bottleneck.** When agents wait on the suite, merge or delete the slowest tests before adding machines.
 
