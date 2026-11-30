@@ -1,6 +1,6 @@
 # Philosophy
 
-How Tom builds software: each principle is a rule, its reason, and the decisions it has already made in his projects. Read it before a design decision, such as a new module, a seam between projects, a loop, a schema change, a test strategy or where something runs.
+How I build software: each principle is a rule, its reason, and the decisions it has already made in my projects. Read it before a design decision, such as a new module, a seam between projects, a loop, a schema change, a test strategy or where something runs.
 
 This page is the why. The how lives in skills, and this page links to them without restating them: `codebase-design` for modules, `house-style` for interfaces and CLIs, `clear-voice` for writing, and the global `AGENTS.md` for worktrees, landing and gated actions.
 
