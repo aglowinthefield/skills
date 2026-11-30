@@ -1,6 +1,6 @@
 ---
 domain: skills
-status: approved
+status: built
 issues: []
 surfaces:
   - agent skill
