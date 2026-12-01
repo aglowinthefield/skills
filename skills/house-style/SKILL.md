@@ -46,6 +46,7 @@ Hand off to these skills for depth, keeping this skill's rules on top:
 - **Flat structure.** One level of container. Group with spacing, a rule or a heading; a card holds content, never other cards.
 - **Labels in sentence case** at every size. Emphasis comes from weight or colour. The one exception is small print in tracked monospace capitals (dates, tallies, IDs).
 - **Motion smooths.** It exists where a flicker or a pop would otherwise happen: something appearing, leaving, resizing, reordering, changing state. It answers the user's input, runs 120 to 200 ms, uses a spring or ease-out curve, and turns off under `prefers-reduced-motion`. Page navigation is instant. A status change made by the system gets a background tint that fades over about 600 ms. Live progress (work running, waiting on someone) may loop, like a spinner, slowly and quietly; under reduced motion it becomes a static mark.
+- **Drawn, not generated.** A figure, mark or animation should look made by a hand or on a grid, never like stock AI art. The tells: glossy gradients and soft glows, perfect circles and triangles, everything symmetric, tweened vector morphs, bouncy overshoot. Make it with flat tones (three or four), a visible constraint (a pixel grid, a pen line, a limited palette) and some irregularity. A small looping mark gets smoothness from many hand-made frames on that grid, not from tweening.
 - **Icons with words.** Lucide icons, each beside a text label. An icon stands alone only in a toolbar where it has a tooltip and a keyboard shortcut.
 
 ## Surfaces
