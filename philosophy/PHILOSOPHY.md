@@ -17,9 +17,10 @@ This page is the why. The how lives in skills, and this page links to them witho
 **A contract has one home, a version and fixtures.** The other side keeps a vendored copy with a check that it still matches. A shape defined twice drifts.
 - The Task, TaskState and Verdict schemas live in `unconscious-development/docs/contract/`, and Topiary vendors them.
 
-**Inside a project, a dependency must do real work.** SQLite or React earn their place. A ten-line helper doesn't.
+**Inside a project, use a vetted dependency for real work, and write only what no vetted package covers.** A respected, maintained package has already fixed bugs I haven't met yet, and I don't maintain its code. A ten-line helper doesn't earn a dependency.
 - UD has no dependencies at all.
 - Topiary depends on SQLite for its board and on React for its UI.
+- things-win uses Dapper for SQL and Meziantou's credential manager for Windows credentials. It writes its Things Cloud client itself, because no .NET package covers the protocol.
 
 ## People and agents
 
