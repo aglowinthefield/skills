@@ -6,11 +6,12 @@
 //   2. Wide tables: table cells over the cell budget are prose in disguise.
 //   3. Diagrams: each ```mermaid block (Markdown only) is rendered by the running
 //      Obsidian app, so parse errors show exactly as the reader would see them.
+//      Where no Obsidian app answers (Linux, a headless box), mermaid-cli renders them.
 // Exit 1 on any error or budget hit. Usage:
 //   check-note.mjs <file> [--words 150] [--cell 20] [--vault <name>] [--no-render]
 
-import { readFileSync, existsSync } from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync, existsSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { basename } from "node:path";
@@ -181,7 +182,52 @@ if (blocks.length && !args.includes("--no-render")) {
     });
     rendered = `${blocks.length} rendered in Obsidian`;
   } catch (e) {
-    rendered = `not rendered (${String(e.message).split("\n")[0]}); run with Obsidian open, or check with npx -y @mermaid-js/mermaid-cli`;
+    const why = String(e.message).split("\n")[0];
+    try {
+      renderWithMermaidCli();
+      rendered = `${blocks.length} rendered by mermaid-cli; Obsidian not used: ${why}`;
+    } catch (e2) {
+      rendered = `not rendered (Obsidian: ${why}; mermaid-cli: ${String(e2.message).split("\n")[0]})`;
+    }
+  }
+}
+
+// mermaid-cli renders a Markdown file's blocks to <out>-1.svg, <out>-2.svg... in one browser launch.
+// It stops at the first parse error without naming the block, so on failure each block runs alone.
+function renderWithMermaidCli() {
+  const dir = mkdtempSync(join(tmpdir(), "check-note-"));
+  const mmdc = (input, output) =>
+    execFileSync("npx", ["-y", "@mermaid-js/mermaid-cli", "-q", "-i", input, "-o", output], { encoding: "utf8", stdio: "pipe", timeout: 300000 });
+  const firstLine = (err) => {
+    const out = `${err.stdout || ""}${err.stderr || ""}`;
+    if (!out) throw err; // npx missing or timed out: not a diagram problem
+    return (out.match(/^Error: (.*)$/m)?.[1] || out.trim().split("\n")[0]).replace(/\s+/g, " ");
+  };
+  const size = (svgFile, b) => {
+    const m = readFileSync(svgFile, "utf8").match(/viewBox="[\d.e+-]+ [\d.e+-]+ ([\d.]+) ([\d.]+)"/);
+    const [w, h] = m ? [Math.round(Number(m[1])), Math.round(Number(m[2]))] : [0, 0];
+    if (w > 1100) problems.push(`line ${b.line}: diagram is ${w}px wide and will shrink in a pane; split it or switch LR to TB`);
+    else if (h > 1400) problems.push(`line ${b.line}: diagram is ${h}px tall; split it`);
+  };
+  try {
+    writeFileSync(join(dir, "in.md"), blocks.map((b) => "```mermaid\n" + b.code + "```\n").join("\n"));
+    try {
+      mmdc(join(dir, "in.md"), join(dir, "out.md"));
+      blocks.forEach((b, i) => size(join(dir, `out-${i + 1}.svg`), b));
+    } catch (err) {
+      firstLine(err);
+      blocks.forEach((b, i) => {
+        writeFileSync(join(dir, `${i}.mmd`), b.code);
+        try {
+          mmdc(join(dir, `${i}.mmd`), join(dir, `${i}.svg`));
+          size(join(dir, `${i}.svg`), b);
+        } catch (err2) {
+          problems.push(`line ${b.line}: mermaid block does not render: ${firstLine(err2)}`);
+        }
+      });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
