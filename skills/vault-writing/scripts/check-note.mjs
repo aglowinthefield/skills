@@ -28,11 +28,7 @@ if (!file) {
 }
 const WORDS = Number(opt("words", 150));
 const CELL = Number(opt("cell", 20));
-// Windows keeps Documents under OneDrive when folder backup is on.
-const vaultPath =
-  process.env.DEV_VAULT ||
-  ["Documents/somewhere.garden", "OneDrive/Documents/somewhere.garden"].map((p) => join(homedir(), p)).find((p) => existsSync(p)) ||
-  join(homedir(), "Documents/somewhere.garden");
+const vaultPath = process.env.DEV_VAULT || join(homedir(), "Documents/somewhere.garden");
 const VAULT = opt("vault", basename(vaultPath));
 const isHtml = /\.html?$/i.test(file);
 const src = readFileSync(file, "utf8").replace(/\r\n/g, "\n");

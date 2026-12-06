@@ -26,11 +26,7 @@ for (let i = 0; i < argv.length; i++) {
   else if (a.startsWith('--')) opts[a.slice(2)] = argv[++i];
   else opts.positional.push(a);
 }
-// Windows keeps Documents under OneDrive when folder backup is on.
-const defaultVault = () =>
-  ['Documents/somewhere.garden', 'OneDrive/Documents/somewhere.garden'].map(p => join(homedir(), p)).find(p => existsSync(p)) ||
-  join(homedir(), 'Documents/somewhere.garden');
-const VAULT = resolve(opts.vault || process.env.DEV_VAULT || defaultVault());
+const VAULT = resolve(opts.vault || process.env.DEV_VAULT || join(homedir(), 'Documents/somewhere.garden'));
 if (!existsSync(join(VAULT, '.obsidian'))) die(`not an Obsidian vault: ${VAULT}`);
 
 function die(msg) {
