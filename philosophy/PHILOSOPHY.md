@@ -6,8 +6,8 @@ This page is the why. The how lives in skills and in the agent instructions file
 
 ## Seams
 
-**Projects run alone.** Each project works without any other one installed. Swapping or dropping a project then breaks nothing else.
-- A spec runner executes tasks through its own minimal runner when no task board is installed.
+**Projects run alone, and none reimplements another.** Each project works without any other one installed. When a neighbour is missing, the feature that needs it says so plainly and `doctor` names what to install. The project doesn't carry its own copy. Swapping or dropping a project then breaks nothing else, and no behaviour is maintained twice.
+- A spec runner hands its tasks to a task board. Without one, it still writes and checks specs, and running a task says which board to install.
 - The task board runs cards with or without specs from the spec runner.
 
 **Projects meet through files, CLIs and JSON schemas.** No shared library and no runtime dependency crosses a seam. A plain file or command outlives any framework, and any agent can read it.
@@ -35,6 +35,10 @@ This page is the why. The how lives in skills and in the agent instructions file
 **Code does what code can, and a model only judges.** Use the smallest model that can make the call, have it return structured output, and let code act on it. Code is free, deterministic and testable.
 - A small model only classifies a person's reply, and code puts the answer in place.
 - An automated reviewer returns a JSON verdict, and the comments it posts come from templates.
+
+**A correction made twice becomes a guard.** When a person or reviewer corrects the same mistake a second time, the fix is a hook, check, test or script that makes the mistake fail. It isn't another line of instructions. An agent can skip an instruction, but a guard runs every time.
+- A harness hook blocks bare `sleep` commands after agents kept adding them.
+- A hook checks change request text against the writing rules before it's posted.
 
 **A fresh agent can read the repo.** `AGENTS.md` holds rules and commands, and `CONTEXT.md` holds the domain's terms. Write an ADR only once a decision has been reversed or argued over.
 - A music app defines entity, release group, note and listen in `CONTEXT.md`.
@@ -67,6 +71,9 @@ Holistic tests survive refactors and say what matters. A wall of unit tests burn
 - A harness hook blocks bare `sleep` commands.
 - The `test-audit` skill enforces these Verification rules on any repo.
 
+**Tests run in two tiers.** While an agent works, it runs the fast checks its change affects, in seconds. Before the change lands, the full suite runs. The fast tier keeps the edit loop tight, and the full tier keeps outside-in tests the bar for done.
+- After each edit, an agent runs the typecheck and the tests for the files it touched. The full suite, browser tests included, runs before the change lands.
+
 **Tests are never the bottleneck.** When agents wait on the suite, merge or delete the slowest tests before adding machines.
 
 **Tests and lint are not review.** Review checks the change against what was asked for.
@@ -86,7 +93,7 @@ Holistic tests survive refactors and say what matters. A wall of unit tests burn
 - New columns are added at startup.
 - The `data-hygiene` skill finds backfills that never finished.
 
-**Every unattended tool has `doctor`.** It says what is broken right now and how to fix it, and it's the first command an agent runs when something looks off.
+**Every unattended tool has `doctor`.** It says what is broken right now and how to fix it, and it's the first command an agent runs when something looks off. `doctor --json` gives the same answer in a shape code and agents can act on.
 - A task board ships `<tool> doctor`.
 - A spec runner's `status` command grows into `doctor`.
 
@@ -94,7 +101,7 @@ Holistic tests survive refactors and say what matters. A wall of unit tests burn
 - Metrics on the project's real units of work, in a format a standard metrics scraper reads.
 - Structured logs that a log store can query.
 - Dashboards and alert rules kept as code in the repo and pushed by a script.
-- Alerts only on things you would act on.
+- Alerts only on things someone would act on. Each alert opens a task with the `doctor --json` output attached, so an agent can start on it before a person looks.
 
 A job reports when it last succeeded, how long it took and whether it failed.
 
