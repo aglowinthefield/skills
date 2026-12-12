@@ -4,6 +4,7 @@ Agent skills by aglowinthefield, in plain [Agent Skills](https://agentskills.io)
 
 | Skill | What it does |
 | --- | --- |
+| [`clear-voice`](skills/clear-voice/SKILL.md) | The output style for everything an agent writes: replies, commit messages, PR bodies, handoff notes. Leads with the answer, matches length to the ask, uses plain words. Ships `voice-check` (flags rule violations by file, line and rule id) and `pr-body-guard` (a `PreToolUse` hook that blocks bad `gh pr` and `gh issue` text). |
 | [`data-hygiene`](skills/data-hygiene/SKILL.md) | Hunts stored data that breaks a rule the code assumes (unfinished backfills, rules defined twice, writes that skip the normalizer, collation traps, stale readers, identity twins), measures each on real data, and drafts one issue per finding. |
 | [`design-audit`](skills/design-audit/SKILL.md) | Audits an existing app against house-style and its DESIGN.md, fixes each finding as its own commit, and serves a before/after review page (side by side, slider, pixel diff, dark and light) where you keep or drop each fix. |
 | [`house-style`](skills/house-style/SKILL.md) | A house style for every UI: colour as meaning, dark and light, dense tools, motion that smooths, text that informs. Ships a font library, a colour guide drawn from the editor-theme tradition (Compline, Everforest, Gruvbox, Base16), a contrast checker, the DESIGN.md routine for each repo, and a shared help layout for terminal CLIs. |
@@ -35,7 +36,7 @@ Or clone and symlink:
 
 ```bash
 git clone git@github.com:aglowinthefield/skills.git ~/code/skills
-for s in data-hygiene design-audit house-style nitpick paprika stop-blocking test-audit vault-report vault-writing walk wrap-up ykwim; do ln -s ~/code/skills/skills/$s ~/.agents/skills/$s; done
+for s in clear-voice data-hygiene design-audit house-style nitpick paprika stop-blocking test-audit vault-report vault-writing walk wrap-up ykwim; do ln -s ~/code/skills/skills/$s ~/.agents/skills/$s; done
 ```
 
 ## nitpick
@@ -98,3 +99,7 @@ It lists the items as finish now, export, or safe to drop, and asks which to act
 ## ykwim
 
 End a request with "ykwim?", "you know what I mean?", "kwim?" or similar. The agent does no work yet. It restates the request in a sentence or two, lists anything ambiguous with a recommended answer for each, and waits. You can reply "yes" or "1 yes, 2 no, do X". It starts only after you confirm.
+
+## clear-voice
+
+Wire `skills/clear-voice/scripts/pr-body-guard` as a `PreToolUse` hook on the Bash tool in Claude Code (`~/.claude/settings.json`) or Codex (`~/.codex/hooks.json`). The command is `python3 /path/to/skills/clear-voice/scripts/pr-body-guard`. Run the tests with `python3 -m unittest discover -s tests`.
