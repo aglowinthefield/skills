@@ -1,7 +1,7 @@
 ---
 name: data-hygiene
 description: >-
-  Find rows and write paths that break a rule the code assumes. Measure the gap on real data and draft one issue per finding.
+  Find rows and write paths that break a rule the code assumes. Measure the gap on real data and file one item per finding, awaiting approval.
   Use for a data hygiene audit, after a fix that needed a backfill, or to find similar bugs ("where else does this happen", "sweep for siblings").
   Check unfinished backfills, duplicated rules, skipped normalization, collation mismatches, stale reader filters, and duplicate identities.
   Do not use for schema style, missing foreign keys, or index tuning.
@@ -18,7 +18,7 @@ Require four parts for each finding:
 3. **Broken.** The rows or write paths that don't (a measured count, or a path shown to write a bad row).
 4. **Coping.** The read-side code that covers for the gap (path:line). This is usually what the fix deletes.
 
-Write a report with draft issues. Let the user choose which to file.
+Change no code or data. Write a report, file one item per finding marked as awaiting approval, and end. The user approves or drops the items in one pass.
 
 ## Modes
 
@@ -48,10 +48,10 @@ Skip anything the repo file or an open issue already covers, and say so in one l
 
 ## 2. Measure
 
-No candidate becomes an issue without a measurement. One measurer runs every query against real data:
+No candidate becomes an item without a measurement. One measurer runs every query against real data:
 
 - **Production read access** (a read-only fork, replica or snapshot): counts are `MEASURED`, with the source id and date.
-- **Staging only:** counts go in the report labelled `STAGING` and never into a draft issue.
+- **Staging only:** counts go in the report labelled `STAGING` and never into a filed item.
 - **No access:** stop after step 1 and hand over the candidates with their queries.
 
 Set a statement timeout on every read-only query. Return only counts, group counts, dates, or a few nonpersonal example values that show the problem. Prefer exact counts; for a sample, state its size.
@@ -72,11 +72,14 @@ Write one vault report following the vault-writing skill, in the folder the repo
 
 - **Finding cards:** record the four parts, the `MEASURED` count and denominator, impact, effort, and guard level.
   - Prevent the violation with a constraint, type, or shared definition; catch it in CI with a database test; pair a backfill with a guard; or record a note. Never recommend a backfill alone.
-- **Draft issues:** write one per finding, ready for `gh issue create`. Include the count, the proposed invariant for the owning domain, and acceptance criteria. Use the counting query as the post-deploy check, with an expected count of zero.
+- **Items:** one per finding, marked as awaiting approval.
+  - File them in the project's task tracker: an issue tracker, a task board, or a `TODO` file if it has none. Mark them with whatever the tracker offers, such as a label, a column or a section.
+  - In a repo other people work in, file them only if the repo file allows it. Otherwise keep them as drafts in the report.
+  - Each item links to its card in the report. Include the count, the proposed invariant for the owning domain, and acceptance criteria. Use the counting query as the post-deploy check, with an expected count of zero.
   - If a backfill is needed, make it a separate task before any task that removes the code that compensates.
 - **Latent** findings, then a collapsed **checked, clean** list with each zero count, then a collapsed **how this was measured**.
 
-Set `status: needs-review`, give the user the path, and wait.
+Set `status: needs-review`. Give the user the report path and the item links, and end the run. Act on an item only after the user approves it.
 
 ## 5. Update the ledger
 
@@ -84,6 +87,6 @@ For each signal: add a hit line (repo, date, rule, count, ref) or increment its 
 
 ## Don'ts
 
-- Don't file issues, open PRs or write to any database. The report is the output.
+- Don't change code, open change requests or write to any database. The report and the items awaiting approval are the output.
 - Don't count a finding from code reading alone. "Probably affects many rows" is a query you haven't run yet.
 - Don't widen the class. Missing indexes, naming, unused columns and foreign keys belong to other audits.

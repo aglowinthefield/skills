@@ -8,13 +8,13 @@ Before the session ends, find unresolved work and ask the user what to finish, e
 
 ## 1. Sweep
 
-Read the conversation from the first message. For each category below, check current state before listing or ruling out an item. Check `git status`, the branch against its remote, open PRs and their checks, and any background tasks or containers you started.
+Read the conversation from the first message. For each category below, check current state before listing or ruling out an item. Check `git status`, the branch against its remote, open change requests and their checks, and any background tasks or containers you started.
 
 - **Unfinished work:** promises, offers, unanswered questions, and tasks or agents still running.
-- **Unshipped work and cleanup:** uncommitted changes, unpushed commits, worktrees, branches, draft PRs, and temporary containers, servers, or files.
+- **Unshipped work and cleanup:** uncommitted changes, unpushed commits, worktrees, branches, draft change requests, and temporary containers, servers, or files.
 - **Pending decisions:** choices the user has not made.
 - **Stale claims:** earlier statements that are wrong or out of date and that you have not corrected.
-- **Knowledge to export:** facts, preferences, or conventions the next session needs. Name where each belongs: memory, the issue tracker, a repo doc, a PR description, or a handoff doc.
+- **Knowledge to export:** facts, preferences, or conventions the next session needs. Name where each belongs: memory, the issue tracker, a repo doc, a change request description, or a handoff doc.
 
 ## 2. Report
 
@@ -26,7 +26,7 @@ If the sweep found nothing, say so plainly and name what you checked.
 
 ## 3. Act
 
-Use a multi-select question to ask which items to act on. Do only the selected work. Get explicit permission for commits, pushes, external posts, and deletions.
+Use a multi-select question to ask which items to act on. Do only the selected work. Selecting an item approves the action listed for it, including the commit, the push, and the post to the named destination. Land work the way the repo and the agent instructions say. Still ask before deleting work you didn't create or force-pushing.
 
 State what you did, what remains open, and where each open item now lives.
 

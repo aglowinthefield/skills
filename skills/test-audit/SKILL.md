@@ -75,7 +75,7 @@ Reject a new test that matches any pattern below. Investigate existing matches d
    - Safe fixes: real waits moved to mocked time or event waits, shared setup, assertion-free tests made to assert.
    - After each commit, run the full suite and record its wall time before and after in the report.
    - A test that fails on unchanged code may show a real bug. Reproduce it and fix the product code.
-5. **Wait on the rest.** Deletes, merges and moves to another layer go in the report as proposals. Set `status: needs-review`, give the user the path, and wait.
+5. **Queue the rest.** File each delete, merge or move to another layer as an item in the project's task tracker, marked as awaiting approval and linked to its finding in the report. In a repo other people work in, keep them as proposals in the report unless its `AGENTS.md` says to file them. Set `status: needs-review`, give the user the report path and the item links, and end the run. Act on an item only after the user approves it.
 
 ## Retention
 

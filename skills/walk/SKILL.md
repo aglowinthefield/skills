@@ -28,7 +28,7 @@ All state lives under `~/.agents/walk/` (create on first use), shared across har
 
 Read `backlog.md`. If it has open entries, say how many and ask: walk them first, after this ledger, or skip.
 
-Show the ledger once as a numbered list with one line per item. Order items by dependency first, then impact. Write the ledger file, and let the user reorder, merge, split, or remove items before the walk starts.
+Show the ledger once as a numbered list with one line per item and its recommended outcome. Order items by dependency first, then impact. Write the ledger file, and let the user reorder, merge, split, or remove items before the walk starts.
 
 **Done when:** the ledger file exists and the user has accepted the order.
 
@@ -43,6 +43,8 @@ One item per turn. Each turn shows:
 Use the harness's structured-choice tool (`clarify`, `AskUserQuestion`) when it works; fall back to lettered options in chat when it fails or is absent.
 
 Open the next turn with one line naming the outcome, such as "Recorded for item 3: deferred." Update the ledger and move to the next item. Preserve combined or qualified answers as given.
+
+The user may answer several items at once, on the ledger or on any turn: `3a 4 defer 5 drop`, or `rest as recommended`. Record each answer, run any do-now items in ledger order, and continue at the first unanswered item. If none are left, close out.
 
 Outcomes:
 

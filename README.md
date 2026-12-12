@@ -5,7 +5,7 @@ Agent skills by aglowinthefield, in plain [Agent Skills](https://agentskills.io)
 | Skill | What it does |
 | --- | --- |
 | [`clear-voice`](skills/clear-voice/SKILL.md) | The output style for everything an agent writes: replies, commit messages, PR bodies, handoff notes. Leads with the answer, matches length to the ask, uses plain words. Ships `voice-check` (flags rule violations by file, line and rule id) and `pr-body-guard` (a `PreToolUse` hook that blocks bad `gh pr` and `gh issue` text). |
-| [`data-hygiene`](skills/data-hygiene/SKILL.md) | Hunts stored data that breaks a rule the code assumes (unfinished backfills, rules defined twice, writes that skip the normalizer, collation traps, stale readers, identity twins), measures each on real data, and drafts one issue per finding. |
+| [`data-hygiene`](skills/data-hygiene/SKILL.md) | Hunts stored data that breaks a rule the code assumes (unfinished backfills, rules defined twice, writes that skip the normalizer, collation traps, stale readers, identity twins), measures each on real data, and files one item per finding for you to approve. |
 | [`design-audit`](skills/design-audit/SKILL.md) | Audits an existing app against house-style and its DESIGN.md, fixes each finding as its own commit, and serves a before/after review page (side by side, slider, pixel diff, dark and light) where you keep or drop each fix. |
 | [`house-style`](skills/house-style/SKILL.md) | A house style for every UI: colour as meaning, dark and light, dense tools, motion that smooths, text that informs. Ships a font library, a colour guide drawn from the editor-theme tradition (Compline, Everforest, Gruvbox, Base16), a contrast checker, the DESIGN.md routine for each repo, and a shared help layout for terminal CLIs. |
 | [`nitpick`](skills/nitpick/SKILL.md) | Loads a page or component into a hot-reloading preview, then treats each message as one small design tweak, one commit per tweak. |
@@ -56,7 +56,7 @@ When a reply would end in several action items, the agent turns them into a ledg
 - Defer: the agent writes it to a backlog with enough context to pick it up cold.
 - Drop: the agent records it as dropped, with a reason.
 
-Each turn shows a progress strip (`✅1 · ✅2 · **3** ← current · 4`) and lettered options with a recommendation, so you can answer with one letter.
+Each turn shows a progress strip (`✅1 · ✅2 · **3** ← current · 4`) and lettered options with a recommendation, so you can answer with one letter. You can also answer several items at once, as in `3a 4 defer 5 drop` or `rest as recommended`.
 
 With 4 or more items the agent walks them without asking. With 2 or 3 it asks "Walk these?" Saying "just list" skips the walk, and "What did we forget from the last walk?" searches the backlog and past ledgers.
 
@@ -94,7 +94,7 @@ Run `/wrap-up` before you close a session. The agent goes back through the conve
 - Earlier claims that turned out wrong.
 - Knowledge the next session needs, with a suggested home such as memory, the issue tracker, or a repo doc.
 
-It lists the items as finish now, export, or safe to drop, and asks which to act on. Commits, pushes, posts, and deletions still need your say-so. It ends with a tally of where everything went. The skill only runs when you invoke it.
+It lists the items as finish now, export, or safe to drop, and asks which to act on. Selecting an item approves its commit, push, or post. Deleting work it didn't create still needs your say-so. It ends with a tally of where everything went. The skill only runs when you invoke it.
 
 ## ykwim
 
