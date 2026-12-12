@@ -1,13 +1,15 @@
 ---
 name: test-audit
-description: Hold a repo's tests to the Verification principles in PHILOSOPHY.md. Gates every test an agent adds or changes, and audits an existing suite for tests that wait on real time, slow tests, flaky tests, tests that pin implementation, and lifecycles whose states no test reaches. Fixes that keep coverage land straight away; deletions wait for review. Use when writing or changing tests, when asked to "audit tests", "why is the suite slow", "find flaky tests", "/test-audit", or before adding CI machines.
+description: >-
+  Apply the Verification rules in PHILOSOPHY.md when adding or changing tests, auditing a suite, or considering more CI machines.
+  Find real-time waits, slow or flaky tests, tests tied to internals, and untested lifecycle states.
+  Use for "audit tests", "why is the suite slow", "find flaky tests", or "/test-audit".
+  Land fixes that preserve coverage and submit deletions for review.
 ---
 
 # Test audit
 
-A test earns its place by protecting behaviour someone can observe from outside the system, and by running fast enough that nobody skips it.
-
-Every test costs CPU on each run and upkeep on each change. People and agents skip verification they don't want to wait for, and a suite that burns CPU makes CI expensive. Speed comes first.
+Test behaviour callers can observe. Make the suite fast enough to run on each change before adding CI capacity.
 
 ## Rules
 
@@ -28,19 +30,19 @@ Findings cite these ids. They come from the Verification section of [PHILOSOPHY.
 
 ## Gate
 
-Before you add or change a test, answer all five. A missing answer means the test isn't written.
+Before adding or changing a test, answer all five:
 
-1. What behaviour or contract does it protect, seen from outside?
+1. What observable behaviour or contract does the test protect?
 2. What believable regression makes it fail?
-3. Which existing test doesn't already catch that, and why (T3)?
-4. Does it need a test-only hook (T4)?
-5. Does it wait on no wall-clock duration (T2)?
+3. What do existing tests miss, and why (T3)?
+4. Does the test need a test-only hook (T4)?
+5. Does the test wait on wall-clock time (T2)?
 
 Extend an existing table of cases or shared fixture rather than adding a near-copy of a test. Then check the junk patterns below.
 
 ## Junk patterns
 
-A test matching one of these is rejected when written, and investigated in an audit:
+Reject a new test that matches any pattern below. Investigate existing matches during an audit:
 
 - it asserts nothing, compares a value with itself, or only copies values;
 - its fixture copies the code: an inventory, manifest or export list;
@@ -77,7 +79,14 @@ A test matching one of these is rejected when written, and investigated in an au
 
 ## Retention
 
-Never delete a test that is the only check on a public API, protocol or configuration, a migration or storage format, security, platform behaviour, a default, a generated artifact, a package or release, the architecture, ordering users can observe, or a believable regression. A test that searches source text stays when it is the cheapest check on a key, byte or path someone outside depends on. Kept tests still get T6's first three steps.
+Keep a test if it is the only check on any of the following:
+
+- A public API, protocol, configuration, or default.
+- A migration, storage format, generated artifact, package, or release.
+- Security, platform behaviour, architecture, or ordering users can observe.
+- A believable regression.
+
+Keep a source-text test if it is the cheapest check on a key, byte, or path an external caller needs. Apply T6's first three steps to tests you keep.
 
 Any other deletion names the test that still covers its contract, or says why no contract remains.
 

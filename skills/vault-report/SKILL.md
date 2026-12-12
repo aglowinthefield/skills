@@ -1,16 +1,22 @@
 ---
 name: vault-report
-description: Save a Tailwind + Mermaid HTML report into the Obsidian vault as notes that keep its layout and follow the vault theme, one note per section plus an index. Use when a skill or task produces an HTML report (architecture reviews, audits, explainers, comparisons), when the user asks to put a report in Obsidian or the vault, or to refresh report notes after the theme or palette changes.
+description: >-
+  Export a Tailwind and Mermaid HTML report to Obsidian as themed notes, one per marked section plus an index.
+  Use for HTML audits, architecture reviews, explainers, or comparisons, when asked to save a report to the vault, or when report colours need refreshing after a theme or palette change.
 ---
 
 # Vault report
 
-`scripts/vault-report.mjs` turns an HTML report into vault notes. Each `data-note` section becomes a note, everything else becomes the index note. Mermaid diagrams are rendered to static SVG, every colour is mapped by role onto the theme (Compline's `--c-*` variables, with Obsidian's own as the fallback), and one shared snippet, `.obsidian/snippets/vault-report.css`, is rebuilt from every report note in the vault and enabled.
+Run `scripts/vault-report.mjs` to export an HTML report to the vault. The script writes a note for each `data-note` section and puts the remaining content in the index.
 
-## Write the report for it
+The exporter renders Mermaid to static SVG and maps colour roles to Compline's `--c-*` variables, falling back to Obsidian's variables. It rebuilds and enables `.obsidian/snippets/vault-report.css` from all report notes in the vault.
 
-- Style with stock Tailwind classes, the default palette, and design it light: white cards on a stone page, slate text. Colour by meaning, because each family becomes a theme colour: red for problems, emerald for what's good or deep, amber for caution, sky or blue for links, neutrals for structure. A `bg-slate-900` slab becomes a raised dark slab. A custom `tailwind.config` is dropped.
-- Put the content in `<main>`. Mark each element that should be its own note with `data-note="<note name>"`, and give it its own heading, since the note's inline title is hidden. `data-props='{"strength":"Strong"}'` adds frontmatter to that note; on `<main>` it adds frontmatter to the index. `data-note-skip` drops a wrapper (an emptied card grid) from the index.
+## Write the source report
+
+- Use stock Tailwind classes and design for light mode: white cards on a stone background with slate text. The exporter ignores custom `tailwind.config`.
+- Choose colours by role: red for problems, emerald for positive or deep accents, amber for caution, sky or blue for links, and neutrals for structure. The exporter maps `bg-slate-900` to a raised dark surface.
+- Put the content in `<main>`. Add `data-note="<note name>"` and a heading to each section that needs its own note. Obsidian hides the inline title.
+- Use `data-props='{"strength":"Strong"}'` to add frontmatter to a note, or put it on `<main>` to add frontmatter to the index. Use `data-note-skip` to omit a wrapper from the index, such as an emptied card grid.
 - Link between sections with `href="#id"`. Links become internal links to the note that holds the target.
 - Diagrams go in `<pre class="mermaid">`. Classic `classDef` colours from the Tailwind palette map like everything else.
 - The report's own `<style>` is kept, scoped to this report and themed.
@@ -33,7 +39,16 @@ Tell the user the index note's path when done.
 
 ## Checking the result
 
-Obsidian reloads the snippet itself. To look without screenshots, open the note with Obsidian's CLI: `/Applications/Obsidian.app/Contents/MacOS/obsidian-cli open vault=<name> path="<folder>/<note>.md"` on macOS, or `%LOCALAPPDATA%ProgramsObsidianObsidian.com` with the same arguments on Windows. The CLI answers only when **Settings → General → Advanced → Command line interface** is on. When the Obsidian window is hidden its reading view never renders, so an `eval` against the active leaf finds nothing. Render into a detached element instead: walk the prototype chain of `app.workspace.activeLeaf.view.previewMode` to the constructor that has a static `render`, call `render(app, markdown, el, path, view)` on an element inside a `.markdown-preview-view.markdown-rendered.vault-report` wrapper, and read computed styles from `.vr-page`. The CLI exits 0 even on errors, so read its output.
+Obsidian reloads the snippet automatically. To inspect the note with the CLI, enable **Settings** > **General** > **Advanced** > **Command line interface**. Read the output even if the CLI exits `0`.
+
+- On macOS, run `/Applications/Obsidian.app/Contents/MacOS/obsidian-cli open vault=<name> path="<folder>/<note>.md"`.
+- On Windows, run `%LOCALAPPDATA%\Programs\Obsidian\Obsidian.com` with the same arguments.
+
+If Obsidian's window is hidden, the active leaf has no rendered reading view. Render into a detached element instead:
+
+1. Walk the prototype chain of `app.workspace.activeLeaf.view.previewMode` to find the constructor with a static `render` method.
+2. Put the detached element inside a `.markdown-preview-view.markdown-rendered.vault-report` wrapper and call `render(app, markdown, el, path, view)`.
+3. Check the computed styles on `.vr-page`.
 
 ## Why it works the way it does
 

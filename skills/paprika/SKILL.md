@@ -1,13 +1,14 @@
 ---
 name: paprika
-description: Read recipes, ingredients, categories, meal plans, menus, the grocery list, and the pantry out of the local Paprika Recipe Manager library on macOS. Use when the user asks about their recipes or Paprika, wants a recipe found, shown, or exported, asks what they can make with an ingredient, or wants their meal plan or grocery list.
+description: >-
+  Query the local Paprika Recipe Manager library on macOS. Use for recipe searches and exports, ingredients, categories, meal plans, menus, grocery lists, or pantry contents.
 ---
 
 # Paprika
 
-Paprika keeps its library in a Core Data SQLite file inside its macOS group container. `scripts/paprika-sql` opens that file read-only, adds views with plain column names, and runs your SQL. It needs no login or network, and it sees edits as soon as Paprika saves them.
+Use `scripts/paprika-sql` to query Paprika's local Core Data SQLite database without a login or network. The script opens the database read-only, adds views, and sees edits as soon as Paprika saves them.
 
-This skill only reads. Never write to Paprika's database, even through another path: Core Data caches rows while the app runs, and a direct write never syncs to the user's other devices.
+Never write to the database, even through another tool. Core Data caches rows while Paprika runs, and direct writes do not sync to other devices.
 
 ## Run a query
 
@@ -31,7 +32,9 @@ scripts/paprika-sql -json "select name, rating, categories from recipes where ra
 | `groceries` | `list`, `aisle`, `name`, `ingredient`, `quantity`, `recipe`, `purchased` |
 | `pantry` | `ingredient`, `quantity`, `aisle`, `location`, `in_stock`, `notes`, `expires`, `purchased` |
 
-These views leave out trashed recipes. Dates and times are local. `ingredients`, `directions`, and `notes` are free text with one line per item, exactly as the user typed or imported them. Paprika has no structured ingredient model, so match ingredients with `like` and read the results, since "pepper" also matches "bell pepper".
+The views exclude trashed recipes. Dates and times are local.
+
+Paprika stores `ingredients`, `directions`, and `notes` as entered or imported, one item per line. Match ingredients with `LIKE` and inspect the results: a search for "pepper" also matches "bell pepper".
 
 `photo_path` is the full path to the recipe's photo on disk, so you can open or attach it. The raw Core Data tables (`ZRECIPE`, `ZMEAL`, and so on) are still there if a view lacks a column.
 
@@ -63,4 +66,6 @@ select aisle, name, recipe from groceries where purchased = 0 order by aisle;
 
 ## Export
 
-To export recipes, query `recipes` with `-json` and write one file per recipe. In Markdown, use the recipe name as the title, then source, servings, and times, then the ingredients as a list and the directions as numbered steps. Write the files where the user asks, never into the Paprika folder.
+To export recipes, query `recipes` with `-json` and write one file per recipe where the user asks. Never write exports into the Paprika folder.
+
+For Markdown, start with the recipe name, then list the source, servings, and times. Use bullets for ingredients and numbered steps for directions.

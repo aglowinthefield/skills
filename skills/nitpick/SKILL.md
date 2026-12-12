@@ -1,19 +1,19 @@
 ---
 name: nitpick
-description: Load a UI target (a page, component, route, or stylesheet) into a local hot-reloading preview, then spend the rest of the session making small design tweaks to it, one per message. Use when the user says "/nitpick <thing>", "nitpick X", "let's polish X", "design pass on X", or wants to iterate quickly on how something looks.
+description: >-
+  Preview a page, component, route, or stylesheet locally with hot reload, then make one small design change per message.
+  Use for "/nitpick <thing>", "nitpick X", "let's polish X", "design pass on X", or quick visual iteration.
 ---
 
 # Nitpick
 
-A nitpick session has two phases. Setup gets the target live in a browser with hot reload. The loop then treats every user message as one small design tweak until the user exits.
-
-Once the loop starts, it lasts for the rest of the session. A question that is not a tweak gets an answer, then the loop resumes.
+Open a live preview, then make and commit one design tweak per message until the user exits. If the user asks a question instead, answer it and resume the loop.
 
 ## 1. Pin the target
 
-Turn the request into concrete files and one URL to look at.
+If the user gives no target, use the whole project without asking them to pick a page. Start the repo's dev server, open the home route, and tell the user they can narrow the target at any time.
 
-If the user gave no target, or only said "nitpick", do not ask them to name a page or component. Default to the **whole project**: set up the repo's dev server (step 2, option 1), open the app's home route, and start the loop. Mention in one line that they can name a narrower target at any time. When the target is the whole project, the main files are the app's global styles, tokens, and layout, and each tweak may touch whatever file the user is pointing at on screen.
+For the whole project, start with global styles, tokens, and layout. Follow each tweak to the files that render the part the user points to.
 
 1. Find the files that render the target: component, styles, tokens, and the route that mounts it. Use `rg` on visible text, class names, or component names.
 2. If the target maps to two or more places, pick the likeliest and say so. Ask only when a wrong pick would waste real setup time.
@@ -25,11 +25,11 @@ If the user gave no target, or only said "nitpick", do not ask them to name a pa
 
 Take the first option that works, and tell the user which one you picked and why in one line.
 
-1. **The repo's dev server with hot reload.** Read `package.json` scripts, `AGENTS.md`, and the README for the dev command. Vite, Next, Remix, SvelteKit, Astro, and Rails with a bundler all qualify. If the target needs a backend, start that too, or point the dev server at one already running.
-2. **An existing story.** If Storybook, Ladle, or Histoire already has a story for the target, run it. This skips auth and data.
-3. **A scratch route.** If the real page is hard to reach (behind login, deep in a flow, needs live data), add a throwaway route or page that renders only the target with fixture data. Name it `nitpick-<slug>` so it is easy to find and delete.
-4. **A static file under a reload server.** For plain HTML and CSS, or an exported snippet, serve the folder with `npx browser-sync start --server --files "**/*"` or `npx live-server`.
-5. **Edit and screenshot.** If nothing reloads (native app, email template, a build that takes minutes), rebuild on each tweak and take a screenshot. Say plainly that this loop is slow.
+1. **Dev server with hot reload.** Find the command in `package.json`, `AGENTS.md`, or the README. If the target needs a backend, start one or connect to one already running.
+2. **Existing story.** If Storybook, Ladle, or Histoire has a story for the target, run it to skip auth and data setup.
+3. **Scratch route.** If login, navigation, or live data makes the real page hard to reach, add `nitpick-<slug>` to render only the target with fixture data.
+4. **Static file with reload.** For plain HTML and CSS or an exported snippet, serve the folder with `npx browser-sync start --server --files "**/*"` or `npx live-server`.
+5. **Rebuild and screenshot.** If no preview reloads, rebuild and take a screenshot after each tweak. Tell the user that each tweak needs a rebuild.
 
 If there's a companion skill named `nitpick-<project>` for the target's project (for example, one that starts a dev server against production data), follow its setup instead of section 3.
 
@@ -43,7 +43,7 @@ If there's a companion skill named `nitpick-<project>` for the target's project 
 6. Write the session state to `/tmp/nitpick-<slug>.md`: worktree path, branch, server command, PID, URL, main files, and the base commit. If the context is compacted, this file holds what you need to continue.
 7. Tell the user the URL, the surface, and the main files in three lines or fewer. Then say the loop is on.
 
-**Done when:** the page loads at the URL and an edit to the main file shows up without a manual restart. Prove this with one no-op edit, such as a whitespace change, and check the log or the page.
+For a hot-reload preview, confirm the URL loads and a no-op edit, such as a whitespace change, triggers a reload without a restart. Check the page or server log.
 
 ## 4. The loop
 
@@ -51,7 +51,7 @@ Each user message is one tweak, such as "more padding", "the gray is too warm", 
 
 For each tweak:
 
-1. Make the smallest edit that does it. Change values, not structure. Use the repo's existing tokens, variables, and utility classes before raw values. Do not refactor, rename, or reformat code near the edit.
+1. Change the smallest set of values that satisfies the request. Prefer existing tokens, variables, and utility classes to raw values. Leave structure, names, and nearby formatting alone.
 2. Commit it in the worktree with a message that quotes the tweak: `nitpick: more padding on the card header`. One commit per tweak makes undo exact.
 3. Reply in one or two lines: what changed, as `file:line` and the before and after values. Example: `` `Card.tsx:42` padding `12px` to `16px` ``.
 4. If hot reload may miss the change (component structure, new imports, config, or CSS-in-JS edge cases), say "hard refresh needed".
@@ -74,5 +74,5 @@ The loop ends when the user says "done", "ship it", "that's it", or switches to 
 
 1. Stop the server by PID. Delete the scratch route from step 2 if you made one, in its own commit.
 2. Squash the tweak commits into one commit with a message that lists the net changes, in the repo's commit style. If the user wants per-tweak history, skip the squash.
-3. Report the branch, the net diff stat, and the next step: merge, open a PR, or keep iterating later. Follow the repo's rules for commits and PRs.
+3. Follow the repo's commit and PR rules. Report the branch, the net diff stat, and whether to merge, open a PR, or continue later.
 4. Delete `/tmp/nitpick-<slug>.md`.

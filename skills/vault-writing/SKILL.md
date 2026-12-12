@@ -1,15 +1,17 @@
 ---
 name: vault-writing
-description: Write notes in the Obsidian vault picture-first. Processes, architectures, boundaries, flows and flaws get a diagram, and prose carries only what the picture can't. Use whenever you write or rewrite a note in $DEV_VAULT or another Obsidian vault (reports, audits, investigations, plans, architecture reviews, explainers, comparisons), whenever a write-up runs past a short reply, or when asked to make a note more visual.
+description: >-
+  Lead with diagrams for processes, architecture, boundaries, flows, and failures. Use when writing or rewriting notes in $DEV_VAULT or another Obsidian vault, when a write-up runs past a short reply, or when asked to make a note more visual.
 ---
 
 # Vault writing
 
-A vault note is read in a pane, often days later, by someone who wants the shape of the thing before the detail. Draw the shape. Use prose for the why, the evidence, and the caveats.
+Open with the answer and one overview diagram. Use prose for reasons, evidence, and caveats the diagram cannot show.
 
 ## Where notes go
 
-- The vault is `$DEV_VAULT`, else `~/Documents/somewhere.garden`. Each project has a top-level folder. Silk work goes under `Silk/<topic>/` and other projects under `<project>/`. Name the file for its content (`CI scripts audit.md`). Never use `/tmp`, except for scratch data like query output and logs.
+- Use `$DEV_VAULT`, or `~/Documents/somewhere.garden` if it is unset. Put Silk work in `Silk/<topic>/` and other work in `<project>/`.
+- Name the file for its content, for example `CI scripts audit.md`. Use `/tmp` only for scratch data such as query output and logs.
 - The filename is the title. Never start a note with an H1. Begin with frontmatter, then the lead or an `##`.
 - Frontmatter must be valid YAML. Write lists as `- item` lines. A wikilink is the whole value of its own property (`superseded-by: "[[Note]]"`), never mixed into prose.
 - Set `status: needs-review` and `date: YYYY-MM-DD`. Tell the user the path, and wait for their review before acting on the note.
@@ -24,7 +26,11 @@ A vault note is read in a pane, often days later, by someone who wants the shape
 | Plan, spec, checklist, Now page, or a note the user edits or annotates inline | native Markdown |
 | Short note (under ~400 words), or an append to an existing native note | native Markdown |
 
-vault-report lets you put cards side by side, show before and after in columns, use coloured scorecards, and keep a legend next to its diagram. It costs about the same to write. Its notes are static HTML in source mode, so the user can't edit them comfortably and CriticMarkup comments don't work inside them. Read `~/.agents/skills/vault-report/SKILL.md` before writing one. A report without `data-note` sections exports as a single note. Keep the HTML source at `~/.cache/vault-writing/sources/<folder, with / as _>__<note name>.html` (two notes can share a name), so a later edit can change it and export again with `--force`. The export writes vault-report's own frontmatter, so put back any properties the old note had.
+Use `vault-report` for side-by-side cards, before-and-after columns, scorecards, or diagrams with adjacent legends. The exported notes are static HTML, which is harder to edit and does not support CriticMarkup comments. Without `data-note` sections, the exporter writes one note.
+
+1. Before writing HTML, read `~/.agents/skills/vault-report/SKILL.md`.
+2. Save the source at `~/.cache/vault-writing/sources/<folder, with / as _>__<note name>.html` so notes in different folders can share a name.
+3. To update a note, edit the source and export again with `--force` after checking for annotations. Restore any frontmatter properties the exporter replaces.
 
 Both formats render the same Mermaid. Obsidian 1.15 parses every current diagram type, including `architecture-beta`, `block-beta`, `xychart-beta`, `sankey-beta`, `packet-beta`, and `radar-beta`.
 
@@ -32,7 +38,9 @@ Both formats render the same Mermaid. Obsidian 1.15 parses every current diagram
 
 1. The note opens with a lead of one or two sentences: the answer, the decision, or the blocker. **One overview diagram** comes right after it, so the whole system or finding fits on the first screen.
 2. Every section that describes how something runs, connects, fails, waits, or changes state opens with a diagram. The prose under it explains only what the diagram can't show.
-3. Budget: a section with more than 150 words of prose and no diagram or image is a bug. Draw it, cut it, or fold the detail into a collapsed callout. If it really is text-only, such as a list of open questions, put `%% text-only: <reason> %%` (Markdown) or `<!-- text-only: <reason> -->` (HTML) under its heading. A diagram drawn in HTML boxes instead of Mermaid needs `data-visual` on its wrapper so the checker counts it. `scripts/check-note.mjs` enforces this.
+3. Keep sections without a diagram or image to 150 words of prose or fewer. Draw the subject, cut the prose, or move detail into a collapsed callout.
+   - If the section needs to stay text-only, add `%% text-only: <reason> %%` in Markdown or `<!-- text-only: <reason> -->` in HTML under the heading.
+   - For a diagram built from HTML elements, add `data-visual` to the wrapper so `scripts/check-note.mjs` counts it.
 4. A table cell holds a value, a name, or a short phrase of 20 words or fewer. A longer cell is prose, so move it out.
 5. Methodology, sample sizes, and raw evidence go in a collapsed callout (`> [!info]- How this was measured`) or in `<details>` in HTML. The reader opens them on purpose.
 
@@ -75,6 +83,8 @@ Recipes and the theme-safe colour classes are in [references/diagrams.md](refere
 node ~/.agents/skills/vault-writing/scripts/check-note.mjs <note.md | report.html>
 ```
 
-The checker flags sections over the prose budget, long table cells, and every diagram that fails to render or is too wide for a pane (over 1,100 px, where its text shrinks). Markdown blocks render in the running Obsidian app. For vault-report, check the HTML source before export, then the exported note after, which catches wide rendered diagrams. The checker exits 1 on any hit. If Obsidian isn't running or its CLI is off (or, on Linux, isn't installed), it renders the blocks with mermaid-cli through `npx` instead and says why. To see the note, use `obsidian-cli open` as the vault-report skill describes.
+The checker exits `1` for sections over the prose budget, long table cells, diagrams that fail to render, or diagrams wider than 1,100 px. For `vault-report`, check the HTML before export and the resulting note after export to catch wide rendered diagrams.
+
+The checker renders Markdown diagrams in Obsidian when the app and its CLI are available. Otherwise, it reports why and uses `mermaid-cli` through `npx`. To open the note, follow `vault-report`'s instructions for `obsidian-cli open`.
 
 For before-and-after pairs of each kind of rewrite (pipeline, table, retry loop, trend, decision), see [references/example.md](references/example.md).

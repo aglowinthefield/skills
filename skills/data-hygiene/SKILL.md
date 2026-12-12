@@ -1,20 +1,24 @@
 ---
 name: data-hygiene
-description: Find stored data that breaks a rule the code assumes, measure how many rows break it on real data, and draft one issue per finding. Covers backfills that never finished, one rule defined twice (app code and SQL), writes that skip the normalizer, collation traps, readers filtering on a value writers stopped writing, and identity twins. Use when asked for a "data hygiene" audit, "where else does this happen", "sweep for siblings" after fixing a bug of this kind, or when a fix needed a backfill. Not for schema style, missing foreign keys, or index tuning.
+description: >-
+  Find rows and write paths that break a rule the code assumes. Measure the gap on real data and draft one issue per finding.
+  Use for a data hygiene audit, after a fix that needed a backfill, or to find similar bugs ("where else does this happen", "sweep for siblings").
+  Check unfinished backfills, duplicated rules, skipped normalization, collation mismatches, stale reader filters, and duplicate identities.
+  Do not use for schema style, missing foreign keys, or index tuning.
 ---
 
 # Data hygiene
 
-One class of bug, hunted on purpose: **a rule about stored data that some rows or some code paths break, while other code quietly copes.** The coping code hides the gap, so nothing fails. Results are just slightly wrong, or paid for twice.
+Find where stored data breaks an assumed rule and readers compensate instead of failing. The gap can still produce wrong results or extra work.
 
-A finding has four parts. Without all four it isn't a finding:
+Require four parts for each finding:
 
 1. **Rule.** One sentence about stored data: "every tag carries `key = normalize(text)`".
 2. **Enforced.** The write paths that keep it (path:line).
 3. **Broken.** The rows or write paths that don't (a measured count, or a path shown to write a bad row).
 4. **Coping.** The read-side code that covers for the gap (path:line). This is usually what the fix deletes.
 
-The audit changes nothing. It writes a report with draft issues, and the user picks which to file.
+Write a report with draft issues. Let the user choose which to file.
 
 ## Modes
 
@@ -23,7 +27,7 @@ The audit changes nothing. It writes a report with draft issues, and the user pi
 
 ## 0. Load private state
 
-The method is public; what it finds is not. Private state lives in the vault, never in this skill's folder:
+Keep audit data in the private vault, never in this skill's folder:
 
 - `$DEV_VAULT/Data hygiene/ledger.md`: hits per signal across every repo, and runs since each signal's last hit.
 - `$DEV_VAULT/Data hygiene/repos/<repo>.md`: data access, database locale and collation, ORM and schema file, table owners (Personas or teams), patterns known to be harmless here, and where reports go. Keep it under 40 lines. On a repo's first run, write it at the end.
@@ -32,11 +36,13 @@ The method is public; what it finds is not. Private state lives in the vault, ne
 
 ## 1. Find candidates
 
-Read `references/signals.md`. Each signal gives its code shapes, the rule it implies, a query template, and known false positives. Run one read-only explorer per signal, in parallel when subagents are allowed. Every explorer reads the default branch (`git show origin/main:<path>`), never a dirty checkout. Each candidate it returns must carry:
+Read the [audit signals](references/signals.md) for code patterns, implied rules, query templates, and false positives. Run one read-only explorer per signal, in parallel when subagents are allowed. Read the default branch with `git show origin/main:<path>` rather than a dirty checkout.
 
-- the rule, the enforcing writes, the coping code (path:line each)
-- one counting query, read-only, against the real schema, with its denominator
-- what users or the budget suffer
+For each candidate, record:
+
+- The rule, the writes that enforce it, and the code that compensates, each with `path:line`.
+- One read-only counting query against the real schema, with its denominator.
+- The effect on users or cost.
 
 Skip anything the repo file or an open issue already covers, and say so in one line.
 
@@ -48,9 +54,9 @@ No candidate becomes an issue without a measurement. One measurer runs every que
 - **Staging only:** counts go in the report labelled `STAGING` and never into a draft issue.
 - **No access:** stop after step 1 and hand over the candidates with their queries.
 
-Every query is read-only with a statement timeout, and returns aggregates only: counts, group counts, dates, a few example values that show the problem, never personal data. Prefer exact counts. A sampled count states its n.
+Set a statement timeout on every read-only query. Return only counts, group counts, dates, or a few nonpersonal example values that show the problem. Prefer exact counts; for a sample, state its size.
 
-A count of 0 drops the candidate, with one exception. A write path the code shows can write a bad row is **latent**, and it stays. Prove it with a rolled-back write or a db-test, and say which.
+Drop candidates with a count of zero unless a write path can still violate the rule. Mark that finding `latent`. Prove it with a rolled-back write or a database test, and record which you used.
 
 ## 3. Rank
 
@@ -64,8 +70,10 @@ Put effort (S/M/L) beside the rank, never in it. Row count alone is the weakest 
 
 Write one vault report following the vault-writing skill, in the folder the repo file names. It opens with the ranked findings in one picture. Then:
 
-- **One card per finding:** rule, enforced, broken (count / denominator, `MEASURED`), coping, impact, effort, and the **guard level**: make it impossible (constraint, type, one shared definition), make CI catch it (db-test that seeds a violating row and fails), backfill plus guard, or a note. A backfill without a guard is never the recommendation. The rows go bad again.
-- **Draft issues:** one per finding, ready for `gh issue create`. Each has the problem with its count, the rule as a proposed invariant for the owning domain, acceptance criteria, and the counting query as the after-deploy check, expected 0. A backfill becomes its own task in the plan, ordered before any task that deletes coping code.
+- **Finding cards:** record the four parts, the `MEASURED` count and denominator, impact, effort, and guard level.
+  - Prevent the violation with a constraint, type, or shared definition; catch it in CI with a database test; pair a backfill with a guard; or record a note. Never recommend a backfill alone.
+- **Draft issues:** write one per finding, ready for `gh issue create`. Include the count, the proposed invariant for the owning domain, and acceptance criteria. Use the counting query as the post-deploy check, with an expected count of zero.
+  - If a backfill is needed, make it a separate task before any task that removes the code that compensates.
 - **Latent** findings, then a collapsed **checked, clean** list with each zero count, then a collapsed **how this was measured**.
 
 Set `status: needs-review`, give the user the path, and wait.

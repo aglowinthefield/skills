@@ -1,18 +1,22 @@
 ---
 name: stop-blocking
-description: Find code that can freeze a whole process, event loop, UI thread or async runtime for a time nothing bounds. Covers synchronous child processes and I/O on a server's event loop, hooks and git run inline, parsing, hashing, compression or regexes on input of any size, locks and database transactions held across slow work, blocking calls inside async runtimes, and main-thread work in desktop and mobile apps. Measures each candidate and writes a ranked report with a fix per finding. Use when asked to "find blocking code", "why does the server/app freeze", "stop blocking", "/stop-blocking", or when reviewing a change that adds work to a request path, timer or UI thread. Not for slow code that already runs off the shared thread, throughput profiling, or test timing (use test-audit).
+description: >-
+  Find and measure calls that can stall shared execution. Rank findings and propose one fix per finding.
+  Check synchronous I/O, child processes, inline hooks and git, input-sized parsing, hashing, compression and regexes, locks, transactions, and blocking work on async or UI threads.
+  Use for "find blocking code", "why does the server/app freeze", "stop blocking", "/stop-blocking", or reviews that add work to a request path, timer, or UI thread.
+  Do not use for slow work off the shared thread, throughput profiling, or test timing (use test-audit).
 ---
 
 # Stop blocking
 
-One class of bug, hunted on purpose: **work on a shared thread whose duration something else decides.** While it runs, every other request, frame, timer, heartbeat and progress update waits. Nothing fails, so nobody notices until a slow hook or a big input freezes everything.
+Find work that stalls a shared thread for as long as an input, lock, or outside system takes. Other requests, frames, and timers wait even if the call succeeds.
 
-A finding has four parts. Without all four it isn't a finding:
+Require four parts for each finding:
 
-1. **Thread.** What freezes: the Node event loop, the browser main thread, a desktop app's main thread, an async runtime's worker, a database write lock.
-2. **Call.** The call that holds it (path:line).
-3. **Unbounded by.** What decides how long it takes: input size, the network, another process, a hook the user wrote, another lock holder. A small call of fixed size (reading a 2 KB config) is not a finding.
-4. **Reached from.** The long-lived path that runs it while others wait: a request handler, timer, render, IPC command or message handler (path:line). Code that only runs at startup, in a one-shot CLI, in a script or in a test is not a finding.
+1. **Thread.** Name what stalls: a Node event loop, a main thread, a runtime worker, or writes waiting on a database lock.
+2. **Call.** Give the blocking operation and its `path:line`.
+3. **Unbounded by.** Name what determines the duration: input size, network, another process, a user hook, or a lock holder. Exclude small fixed-size calls, such as reading a 2 KB config.
+4. **Reached from.** Give the long-lived entry point and its `path:line`: a request handler, timer, render, IPC command, or message handler. Exclude startup-only code, one-shot CLIs, scripts, and tests.
 
 ## Modes
 
@@ -39,9 +43,9 @@ Read [references/signals.md](references/signals.md) and run the signals for each
 
 No finding goes in the report from code reading alone when a measurement is possible:
 
-1. **Reproduce.** Make the unbounded factor large (a hook that sleeps 5 s, a 50 MB input, a fake server that never answers). Meanwhile, time something cheap on the same thread: a status request, a frame, a timer. The cheap thing's delay is the finding's number, `MEASURED`.
-2. **Read existing metrics.** Event-loop delay p99, blocking time by call site, long tasks. `MEASURED`, with the source and window.
-3. **Neither possible.** Label it `INFERRED` and state the reproduction that would prove it.
+1. **Reproduce.** Increase the blocking factor, for example with a hook that sleeps for 5 s, a 50 MB input, or a fake server that never answers. Time a cheap status request, frame, or timer on the same thread. Record that delay as `MEASURED`.
+2. **Use existing metrics.** Use p99 event-loop delay, blocking time by call site, or long-task records. Mark the result `MEASURED` and include the source and time window.
+3. **If neither is possible**, mark it `INFERRED` and state how to verify it.
 
 Measurements run against a local or forked copy, never a shared production process.
 
@@ -62,12 +66,19 @@ Each finding names one fix, in this order of preference:
 3. **Move it off the thread** only when no async form exists: a worker thread, `spawn_blocking`, a background queue.
 4. **Bound it where it really breaks**, as a last resort: a timeout or size cap at the real limit, with a message that names which limit hit. Never guess a cap that throws away finished work.
 
-Each fix carries a regression test that holds the slow call on a gate the test controls (a hook waiting on a file, a fake server that answers when told), checks that the cheap request answers meanwhile, then releases the gate. It waits on events, never on a duration (test-audit T2).
+For each fix, use a regression test that holds the slow call behind a gate it controls, such as a fake server that answers on command. Check that the cheap request answers while the call is held, then release the gate. Wait on events, not time (test-audit T2).
 
 ## 5. Report
 
-- **Audit:** one vault report following the vault-writing skill. It opens with the ranked findings in one picture, then one card per finding: thread, call, unbounded by, reached from, the measurement, the fix and effort. Draft one issue (or tracker card) per finding, ready to file, with the reproduction as its acceptance check. Then a collapsed **checked, clean** list of signals with no hit. Set `status: needs-review`, give the user the path, and wait.
-- **Diff:** one review comment per finding on the line that adds it, with the four parts and the fix.
+For an audit, write one report using `vault-writing`:
+
+1. Open with a diagram of the ranked findings.
+2. Add one card per finding with the four parts, measurement, fix, and effort.
+3. Draft one issue or tracker card per finding, with the reproduction as its acceptance check.
+4. List signals with no findings in a collapsed **Checked, clean** section.
+5. Set `status: needs-review`, give the user the path, and wait.
+
+For a diff, write one review comment per finding on the line that introduces it. Include the four parts and the fix.
 
 ## Don'ts
 

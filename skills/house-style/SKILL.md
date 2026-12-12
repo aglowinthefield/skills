@@ -1,15 +1,17 @@
 ---
 name: house-style
-description: A house style for every UI, terminal CLIs included. Use when building, restyling, reviewing or polishing an interface or a CLI's help and output, choosing fonts or colours, or writing a repo's DESIGN.md. Load it before any other design skill; it wins where they disagree.
+description: >-
+  Apply the house style to app interfaces, terminal help and output, fonts, colours, and DESIGN.md.
+  Use when building, restyling, reviewing, or polishing an interface. Load before other design skills and follow this skill where they disagree.
 ---
 
 # House style
 
-Quiet, dense, legible software in the tradition of Linear, native macOS apps (Mail, Finder, Notes) and GitHub's code views, drawn by hand on top: ink for the software, blue pen for the app's own voice, after two illustrators. See [references/illustration.md](references/illustration.md). Every element earns its place: colour carries meaning, motion smooths, text informs.
+Use Linear, native macOS apps (Mail, Finder, Notes), and GitHub code views as references for compact, legible interfaces. The [illustration guide](references/illustration.md) shows where to use ink for the interface and blue pen for hand-drawn details.
 
 ## The hub and the registry
 
-The parts live in [aglowinthefield/house](https://github.com/aglowinthefield/house). Its hub, https://aglowinthefield.github.io/house/, shows every token and component in light and dark, with Topiary's Today page as the reference build. Open it before styling.
+Before styling, open the [house component gallery](https://aglowinthefield.github.io/house/). It shows every token and component in light and dark, with Topiary's Today page as the reference. The source lives in [aglowinthefield/house](https://github.com/aglowinthefield/house).
 
 - To use the parts in a React app, register `"@house": "https://aglowinthefield.github.io/house/r/{name}.json"` under `registries` in `components.json`, then `npx shadcn add @house/tokens @house/button ...`. The files are copied in; never edit a copy, wrap it.
 - To change a part or a token, change it in `house` (component, hub section and `DESIGN.md` in one PR). Apps pick it up by running `add` again with `--overwrite`.
@@ -33,7 +35,7 @@ Hand off to these skills for depth, keeping this skill's rules on top:
 
 ## Principles for every surface
 
-- **Colour is meaning.** Status, diffs, repo identity, links, danger. Structure comes from neutrals: background, a raised surface, a border, two text greys. The primary colour is a neutral. Saturated colour lives in syntax highlighting and diffs.
+- **Colour is meaning.** Use it for status, diffs, repo identity, links, and danger. Use neutrals for the background, raised surfaces, borders, two text greys, and the primary colour. Reserve saturated colours for syntax highlighting and diffs.
 - **Both modes, always.** Every surface ships dark and light and follows the system setting. Design tools dark first, and reading sites and landing pages light first, then check the other mode.
 - **Contrast floors.** Body text 7:1, secondary text 4.5:1, status marks 3:1, borders 1.5:1, each against the background it sits on. Check new pairs with `node <skill-dir>/scripts/contrast.mjs <fg> <bg>`.
 - **Text informs.** Every word on screen tells the user something they need. UI copy follows `clear-voice`: short whole sentences, sentence case, plain verbs on buttons. Cut, on sight:
@@ -45,8 +47,14 @@ Hand off to these skills for depth, keeping this skill's rules on top:
   - section labels like "Overview" or "Details" above self-evident content
 - **Flat structure.** One level of container. Group with spacing, a rule or a heading; a card holds content, never other cards.
 - **Labels in sentence case** at every size. Emphasis comes from weight or colour. The one exception is small print in tracked monospace capitals (dates, tallies, IDs).
-- **Motion smooths.** It exists where a flicker or a pop would otherwise happen: something appearing, leaving, resizing, reordering, changing state. It answers the user's input, runs 120 to 200 ms, uses a spring or ease-out curve, and turns off under `prefers-reduced-motion`. Page navigation is instant. A status change made by the system gets a background tint that fades over about 600 ms. Live progress (work running, waiting on someone) may loop, like a spinner, slowly and quietly; under reduced motion it becomes a static mark.
-- **Drawn, not generated.** A figure, mark or animation should look made by a hand or on a grid, never like stock AI art. The tells: glossy gradients and soft glows, perfect circles and triangles, everything symmetric, tweened vector morphs, bouncy overshoot. Make it with flat tones (three or four), a visible constraint (a pixel grid, a pen line, a limited palette) and some irregularity. A small looping mark gets smoothness from many hand-made frames on that grid, not from tweening.
+- **Use motion to show a change.** Animate appearances, exits, resizes, reordering, or state changes when they would otherwise jump. Keep navigation instant.
+  - For transitions prompted by the user, use a spring or ease-out curve over 120 to 200 ms.
+  - For a status change the system makes, fade a background tint over about 600 ms.
+  - While work runs or waits, a slow progress loop is allowed.
+  - Under `prefers-reduced-motion`, turn off motion and use a static mark for progress.
+- **Draw figures and marks by hand or on a grid.** Use three or four flat tones, a visible constraint such as a pixel grid or pen line, and some irregularity.
+  - Avoid glossy gradients, glows, perfect geometry, uniform symmetry, vector morphs, and bouncy overshoot.
+  - For a small loop, draw enough frames on the grid to make it smooth without tweening.
 - **Icons with words.** Lucide icons, each beside a text label. An icon stands alone only in a toolbar where it has a tooltip and a keyboard shortcut.
 
 ## Surfaces
@@ -100,9 +108,7 @@ Each repo with UI keeps a `DESIGN.md` in the [Google DESIGN.md format](https://g
 
 ## Before calling UI work done
 
-Done means you have looked at it:
-
 1. Screenshot the changed screen in dark and light at the size it ships, with `nitpick`'s preview or a headless browser.
-2. Walk the principles and the surface section above against the screenshots, and fix what they show.
+2. Compare the screenshots against the principles and the relevant surface rules. Fix any violations.
 3. Run the contrast script on any colour pair you introduced.
 4. Report what you checked and attach or link the screenshots.

@@ -1,17 +1,18 @@
 ---
 name: walk
-description: Walk a list of action items one at a time instead of dumping it. Use when a reply would end in several action items, findings, or decisions, when the user says "walk these", or when they ask what got deferred or forgotten from earlier walks.
+description: >-
+  Work through a list of actions or decisions one item per turn. Use when a reply has several items that need action, the user says "walk these", or they ask what an earlier walk deferred or missed.
 ---
 
-A **walk** turns a list of action items into a **ledger** and steps through it one item per turn, so nothing is lost in a scroll of bullets. Every item ends with an **outcome**: done, forked, deferred, or dropped.
+Record the action items in a ledger and take one per turn. Record an outcome for each: done, forked, deferred, or dropped.
 
 ## When to walk
 
-- **4+ action items:** walk without asking.
-- **2–3 action items:** give the list, then end with "Walk these?"
-- **"Just list"** from the user skips the walk for that reply.
+- For four or more action items, start the walk without asking.
+- For two or three action items, list them and ask "Walk these?"
+- If the user says `just list`, skip the walk for that reply.
 
-Findings the user only reads (no decision, no action) are not action items; list them plainly.
+List findings without starting a walk if they need no decision or action.
 
 ## Files
 
@@ -27,7 +28,7 @@ All state lives under `~/.agents/walk/` (create on first use), shared across har
 
 Read `backlog.md`. If it has open entries, say how many and ask: walk them first, after this ledger, or skip.
 
-Then show the ledger once: a numbered list, one line per item, in dependency order, then impact. The user may reorder, merge, split, or cut before the walk starts. Write the ledger file.
+Show the ledger once as a numbered list with one line per item. Order items by dependency first, then impact. Write the ledger file, and let the user reorder, merge, split, or remove items before the walk starts.
 
 **Done when:** the ledger file exists and the user has accepted the order.
 
@@ -41,12 +42,14 @@ One item per turn. Each turn shows:
 
 Use the harness's structured-choice tool (`clarify`, `AskUserQuestion`) when it works; fall back to lettered options in chat when it fails or is absent.
 
-Record the outcome in one line at the top of the next turn ("Recorded for item 3: …"), update the ledger file, and move on. Combined answers ("A and C") and amended answers ("A, but…") are recorded as stated, not forced into one option.
+Open the next turn with one line naming the outcome, such as "Recorded for item 3: deferred." Update the ledger and move to the next item. Preserve combined or qualified answers as given.
 
 Outcomes:
 
 - **Do now:** handle it inline, then return to the ledger at the next item. Re-show the strip on return.
-- **Fork:** hand it off so the walk keeps moving. Small, self-contained items (a lookup, a quick investigation) go to a background subagent; its result lands back in the ledger when it returns. Larger work (ships code, outlives the session) follows the user's **escalation mode** from `preferences.md`. If none is set, ask once ("How should I escalate bigger work: an issue tracker, a task board, a TODO file, something else?"), save the answer to `preferences.md`, and reuse it silently after.
+- **Fork:** hand off the item and continue the walk.
+  - For a lookup or other self-contained task, use a background subagent. Add its result to the ledger when it returns.
+  - For work that ships code or outlasts the session, use the escalation mode in `preferences.md`. If none is set, ask where to send larger work (an issue tracker, task board, or `TODO` file). Save the answer and reuse it without asking again.
 - **Defer:** append an entry to `backlog.md` with pickup context.
 - **Drop:** record the reason in the ledger.
 

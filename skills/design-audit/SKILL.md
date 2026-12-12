@@ -1,20 +1,22 @@
 ---
 name: design-audit
-description: Audit an existing app's UI against house-style and its DESIGN.md, fix each finding as its own commit, and review before/after screenshots side by side before keeping any. Use when asked for a design audit, a design review of an existing project, or to bring a repo in line with house-style.
+description: >-
+  Audit a running app against house-style and its DESIGN.md. Commit each fix separately and let the user choose what to keep from before-and-after screenshots.
+  Use for a design audit, a review of an existing app, or a request to bring an app in line with house-style.
 ---
 
 # Design audit
 
-An audit finds where a running app departs from its rules, fixes each finding in its own commit, and lets the user keep or drop each fix after comparing screenshots. Nothing lands until the user has chosen.
+Find where the app breaks a named design rule. Commit each fix separately and land only the fixes the user keeps after reviewing screenshots.
 
-Scripts live in `<skill-dir>/scripts` and run with Node. Audit files go in `.design-audit/` inside the audit worktree; add `.design-audit/` to the repo's `.git/info/exclude` so it never shows up in git.
+Run the Node scripts from `<skill-dir>/scripts`. Keep audit files in `.design-audit/` inside the audit worktree, and add that path to the repo's `.git/info/exclude`.
 
 ## 1. Set up
 
 1. Load `house-style` and read the repo's `DESIGN.md` if it has one. Read `web-design-guidelines`' `references/command.md` for accessibility and mechanics.
 2. Create the worktree: `git worktree add .worktrees/design-audit-<date> -b design-audit/<date> main`. Every command below runs there.
-3. Start the app the way `nitpick` setup does: the repo's dev server first. Desktop apps (Tauri, Electron) are audited through the same UI in a browser. Run the server in the background with its output in a log file.
-4. Pick the scope. With a target (a route, a component, "the sidebar"), audit that. Without one, list the app's screens and take up to 8, the most used first.
+3. Follow `nitpick` setup, starting with the repo's dev server. Run it in the background and log its output. For Tauri or Electron, audit the same UI in a browser.
+4. If the user named a route, component, or other target, audit that. Otherwise, list the app's screens and audit up to eight, most used first.
 5. Write `.design-audit/screens.json`:
 
 ```json
@@ -32,9 +34,11 @@ Scripts live in `<skill-dir>/scripts` and run with Node. Audit files go in `.des
 }
 ```
 
-Use `init` when the app keeps its theme in storage instead of following the system. When the theme comes from the server, add a mode `setup` that sets it after load (for example `"setup": "document.documentElement.dataset.theme='light'"`), and check the light screenshots really are light. Add a `{ "name": "phone", "width": 390, "height": 844 }` viewport only for surfaces that run on phones, and limit it per screen with `"viewports": ["phone"]`.
+- If the app stores its theme locally, use `init` to set it before load.
+- If the server sets the theme, use the mode's `setup` to set it after load, for example `"setup": "document.documentElement.dataset.theme='light'"`. Check that the light screenshots show the light theme.
+- For screens that run on phones, add `{ "name": "phone", "width": 390, "height": 844 }` and select it per screen with `"viewports": ["phone"]`.
 
-The set-up step is done when `node <skill-dir>/scripts/capture.mjs .design-audit/screens.json .design-audit/shots/base` exits 0 and you have looked at every screenshot it wrote.
+Run `node <skill-dir>/scripts/capture.mjs .design-audit/screens.json .design-audit/shots/base`. Before continuing, check that it exits `0` and inspect every screenshot.
 
 ## 2. Find
 
@@ -67,12 +71,14 @@ Then write `.design-audit/findings.json`:
 }
 ```
 
-Each finding is compared against the state just before it: `base` for the first, the previous finding's shots after that. `screens` limits which screenshots its review shows.
+Compare the first finding against `base` and each later finding against the previous capture. Use `screens` to limit what each review shows.
 
 ## 4. Review with the user
 
-1. Start the review page in the background: `node <skill-dir>/scripts/compare.mjs .design-audit --port 4870`, and open the URL it prints. When the audit runs on a remote machine and the user reviews from another device over Tailscale, serve it on the tailnet address instead (`--host $(tailscale ip -4)`) and give them `http://<machine>:4870/`. Use `share-preview` for anyone outside the tailnet.
-2. Tell the user how many findings there are and that the page has side-by-side, slider and diff views (diff shows only the pixels that changed). Then wait for them to say they are done.
+1. Start `node <skill-dir>/scripts/compare.mjs .design-audit --port 4870` in the background and open the URL it prints.
+   - If the user reviews from another device over Tailscale, add `--host $(tailscale ip -4)` and give them `http://<machine>:4870/`.
+   - For anyone outside the tailnet, use `share-preview`.
+2. Give the finding count and name the review modes: side by side, slider, and pixel diff. Wait for the user to finish.
 3. Read `.design-audit/choices.json`. A note on a finding is a request: change that fix, amend its commit, capture again, and ask the user to review that finding again.
 
 Review is done when `choices.json` exists, its `savedAt` is newer than every capture, and every note has been answered.
