@@ -29,13 +29,11 @@ node ~/.agents/skills/vault-report/scripts/vault-report.mjs <report.html> \
   --dest "<folder inside the vault>" --name "<index note name>" [--date YYYY-MM-DD]
 ```
 
-- The vault is `$DEV_VAULT` (else `~/Documents/somewhere.garden`); `--vault` overrides. Put the folder where the vault-writing skill says, such as `Silk/<topic>/`. Notes get `status: needs-review`, `date`, and a `report:` link to the index; `--status` changes the first.
+- The script writes to `$DEV_VAULT`; `--vault` overrides. Put the folder where the vault-writing skill says, such as `Silk/<topic>/`. Notes get `status: needs-review`, `date`, and a `report:` link to the index; `--status` changes the first.
 - It refuses to overwrite existing notes. Check them for the user's annotations first (`rg -n '%%|\{>>' <folder>`); if there are none, rerun with `--force`. Notes in the folder that this export didn't write are listed, never deleted.
 - `--rebuild` regenerates the snippet only: after deleting a report folder, or after changing the colour roles in `scripts/palette.mjs`.
 - Needs Chrome (Playwright's cached Chromium, an installed Chrome, Edge on Windows, or `$CHROME`) and network for Mermaid. The first run installs Tailwind 3 and PostCSS into `~/.cache/vault-report`.
 - A render error (bad Mermaid, duplicate note names) stops the export before anything is written.
-
-Tell the user the index note's path when done.
 
 ## Checking the result
 
@@ -43,6 +41,7 @@ Obsidian reloads the snippet automatically. To inspect the note with the CLI, en
 
 - On macOS, run `/Applications/Obsidian.app/Contents/MacOS/obsidian-cli open vault=<name> path="<folder>/<note>.md"`.
 - On Windows, run `%LOCALAPPDATA%\Programs\Obsidian\Obsidian.com` with the same arguments.
+- On Linux, set `OBSIDIAN_CLI` to the CLI's path, which both this script and vault-writing's checker read. Without it, the export enables the snippet through `appearance.json`, and the checker renders diagrams with `mermaid-cli`.
 
 If Obsidian's window is hidden, the active leaf has no rendered reading view. Render into a detached element instead:
 

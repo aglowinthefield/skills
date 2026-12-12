@@ -70,19 +70,18 @@ For each fix, use a regression test that holds the slow call behind a gate it co
 
 ## 5. Report
 
-For an audit, write one report using `vault-writing`:
+For an audit, write one report:
 
 1. Open with a diagram of the ranked findings.
 2. Add one card per finding with the four parts, measurement, fix, and effort.
-3. Draft one issue or tracker card per finding, with the reproduction as its acceptance check.
+3. File one item awaiting approval per finding, with the reproduction as its acceptance check.
 4. List signals with no findings in a collapsed **Checked, clean** section.
-5. Set `status: needs-review`, give the user the path, and wait.
 
 For a diff, write one review comment per finding on the line that introduces it. Include the four parts and the fix.
 
 ## Don'ts
 
-- Don't change code, file issues or open PRs during an audit. The report is the output.
+- Don't change code or open PRs during an audit.
 - Don't flag slow code that already runs off the shared thread. Slow isn't blocking.
 - Don't fix a freeze with a shorter timeout alone. The thread still stops for the whole timeout.
 - Don't widen the class. Throughput, N+1 queries and memory belong to other audits.

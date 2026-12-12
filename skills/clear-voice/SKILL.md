@@ -55,17 +55,12 @@ Rule numbers are stable ids. `scripts/voice-check` cites them, and a removed rul
 
 ### Developer-docs conventions
 
-These come from the Google style guide.
+The Google guide covers tense, step order, serial commas, and code font. These rules add to it or back the checker.
 
 24. **Address the reader as "you".** In replies, the operator is "you" and the agent is "I". Use "we" only for work both did. In commits and docs, avoid both.
-25. **Present tense.** "The function returns null", not "will return null". Use future tense only for events that happen later.
-26. **Condition before instruction.** "To reset the branch, run `git reset`", not "Run `git reset` to reset the branch". "If CI fails, read the log", not the reverse.
-27. **Numbered lists for sequences.** Steps whose order matters are numbered. Unordered items are bullets.
-28. **Serial comma.** "lint, typecheck, and test".
-29. **Code font for code.** File names, paths, commands, flags, identifiers, environment variables, and literal values go in backticks. UI labels the reader clicks go in bold.
 30. **Descriptive link text.** The link names its target: "see the [release playbook](...)", not "click `[here](...)`".
 31. **Unambiguous dates.** Write `2026-10-08` or "October 8, 2026", never `10/8/26`. Give times a time zone.
-32. **Write plainly.** Write for readers who may not share your idioms. Drop `simply`, `just`, and `easy`, which minimize the work or the margin. Spell out an abbreviation the first time unless the reader already uses it.
+32. **Write plainly.** Drop `simply`, `just`, and `easy`, which minimize the work or the margin. Spell out an abbreviation the first time unless the reader already uses it.
 
 ### Layout
 

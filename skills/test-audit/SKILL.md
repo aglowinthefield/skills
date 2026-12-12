@@ -69,14 +69,14 @@ Reject a new test that matches any pattern below. Investigate existing matches d
    - Find every T2 violation: sleeps, loops polling until a wall-clock deadline, real timers or retry delays inside the code under test, raised per-test timeouts.
    - Find every junk pattern, and every T1, T3, T5 and T7 break.
    - A lifecycle still spread across flags and status strings is one finding: it should be a named state machine, an enum of states with one transition function. Rewriting it is separate work.
-3. **Report.** Write one vault report following the vault-writing skill.
+3. **Report.** Write one report.
    - Each finding has the test at `file:line`, the rule it breaks, the failure it would catch, what else covers it, the risk, the fix, and the command that checks the fix.
    - Rank by the estimated seconds a finding costs per suite run, biggest first. A flake's cost includes the reruns it causes.
 4. **Fix what keeps coverage.** One subsystem per commit, biggest cost first.
    - Safe fixes: real waits moved to mocked time or event waits, shared setup, assertion-free tests made to assert.
    - After each commit, run the full suite and record its wall time before and after in the report.
    - A test that fails on unchanged code may show a real bug. Reproduce it and fix the product code.
-5. **Queue the rest.** File each delete, merge or move to another layer as an item in the project's task tracker, marked as awaiting approval and linked to its finding in the report. In a repo other people work in, keep them as proposals in the report unless its `AGENTS.md` says to file them. Set `status: needs-review`, give the user the report path and the item links, and end the run. Act on an item only after the user approves it.
+5. **Queue the rest.** File each delete, merge or move to another layer as an item awaiting approval, linked to its finding in the report. In a repo other people work in, keep them as proposals in the report unless its `AGENTS.md` says to file them.
 
 ## Retention
 

@@ -20,18 +20,10 @@ Before styling, open the [house component gallery](https://aglowinthefield.githu
 ## Order of authority
 
 1. The repo's `DESIGN.md` holds the concrete tokens: fonts, palette, radius, spacing. It wins on values.
-2. This skill holds the taste. It wins on judgement, including over the skills below.
+2. This skill holds the taste. It wins on judgement, including over other design skills.
 3. A repo with UI and no `DESIGN.md` gets one before the first styling change. See [DESIGN.md](#designmd).
 
-Hand off to these skills for depth, keeping this skill's rules on top:
-
-| Work | Skill |
-| --- | --- |
-| Building or reshaping a tool screen | `interface-design` |
-| Dense lists, tables, status views | `operational-expert-tool-ui` |
-| How a component feels, motion, interaction polish | `emil-design-eng` |
-| Auditing finished UI | `web-design-guidelines` |
-| Iterating on a live preview | `nitpick` |
+To iterate on a live preview, use `nitpick`.
 
 ## Principles for every surface
 

@@ -35,12 +35,12 @@ If there's a companion skill named `nitpick-<project>` for the target's project 
 
 ## 3. Set up
 
-1. Work in a separate worktree so the main checkout stays clean: create `.worktrees/nitpick-<slug>` on branch `nitpick/<slug>`. If you are already in a linked worktree, or the repo's instructions say otherwise, follow those instead.
-2. Install dependencies in the worktree if `node_modules` or the equivalent is missing.
-3. Find a free port. Do not take ports the user's main dev server or other sessions use. `lsof -iTCP -sTCP:LISTEN -nP` lists them.
-4. Start the server in the background with output logged to `/tmp/nitpick-<slug>.log`. Wait for it with a bounded poll on the URL, not a fixed sleep.
-5. Open the URL with `open <url>` on macOS.
-6. Write the session state to `/tmp/nitpick-<slug>.md`: worktree path, branch, server command, PID, URL, main files, and the base commit. If the context is compacted, this file holds what you need to continue.
+1. Name the worktree's branch `nitpick/<slug>`. Install dependencies there if `node_modules` or the equivalent is missing.
+2. Keep session files in `.nitpick/` inside the worktree, and add `.nitpick/` to the file `git rev-parse --git-path info/exclude` prints.
+3. Find a free port. Do not take ports the user's main dev server or other sessions use. `ss -ltnp` on Linux or `lsof -iTCP -sTCP:LISTEN -nP` on macOS lists them.
+4. Start the server in the background with output logged to `.nitpick/server.log`, and wait until the URL answers.
+5. Open the URL with `xdg-open <url>` on Linux or `open <url>` on macOS.
+6. Write the session state to `.nitpick/state.md`: worktree path, branch, server command, PID, URL, main files, and the base commit. If the context is compacted, this file holds what you need to continue.
 7. Tell the user the URL, the surface, and the main files in three lines or fewer. Then say the loop is on.
 
 For a hot-reload preview, confirm the URL loads and a no-op edit, such as a whitespace change, triggers a reload without a restart. Check the page or server log.
@@ -72,7 +72,6 @@ Rules for the loop:
 
 The loop ends when the user says "done", "ship it", "that's it", or switches to unrelated work.
 
-1. Stop the server by PID. Delete the scratch route from step 2 if you made one, in its own commit.
+1. Delete the scratch route from step 2 if you made one, in its own commit.
 2. Squash the tweak commits into one commit with a message that lists the net changes, in the repo's commit style. If the user wants per-tweak history, skip the squash.
-3. Follow the repo's commit and PR rules. Report the branch, the net diff stat, and whether to merge, open a PR, or continue later.
-4. Delete `/tmp/nitpick-<slug>.md`.
+3. Land the branch unless the user wants to continue later, and report the net diff stat.

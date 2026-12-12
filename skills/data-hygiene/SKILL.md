@@ -18,12 +18,10 @@ Require four parts for each finding:
 3. **Broken.** The rows or write paths that don't (a measured count, or a path shown to write a bad row).
 4. **Coping.** The read-side code that covers for the gap (path:line). This is usually what the fix deletes.
 
-Change no code or data. Write a report, file one item per finding marked as awaiting approval, and end. The user approves or drops the items in one pass.
-
 ## Modes
 
 - **Audit:** "data hygiene audit". Runs every signal over the whole repo.
-- **Sweep:** "sweep for siblings of <rule>", run after fixing a bug of this class. Runs only the signals the fixed bug matched, plus the rule's own other copies. The `build` skill calls this when its task fixed one.
+- **Sweep:** "sweep for siblings of <rule>", run after fixing a bug of this class. Runs only the signals the fixed bug matched, plus the rule's own other copies.
 
 ## 0. Load private state
 
@@ -68,18 +66,15 @@ Put effort (S/M/L) beside the rank, never in it. Row count alone is the weakest 
 
 ## 4. Report and drafts
 
-Write one vault report following the vault-writing skill, in the folder the repo file names. It opens with the ranked findings in one picture. Then:
+Write one report in the folder the repo file names. It opens with the ranked findings in one picture. Then:
 
 - **Finding cards:** record the four parts, the `MEASURED` count and denominator, impact, effort, and guard level.
   - Prevent the violation with a constraint, type, or shared definition; catch it in CI with a database test; pair a backfill with a guard; or record a note. Never recommend a backfill alone.
 - **Items:** one per finding, marked as awaiting approval.
-  - File them in the project's task tracker: an issue tracker, a task board, or a `TODO` file if it has none. Mark them with whatever the tracker offers, such as a label, a column or a section.
   - In a repo other people work in, file them only if the repo file allows it. Otherwise keep them as drafts in the report.
   - Each item links to its card in the report. Include the count, the proposed invariant for the owning domain, and acceptance criteria. Use the counting query as the post-deploy check, with an expected count of zero.
   - If a backfill is needed, make it a separate task before any task that removes the code that compensates.
 - **Latent** findings, then a collapsed **checked, clean** list with each zero count, then a collapsed **how this was measured**.
-
-Set `status: needs-review`. Give the user the report path and the item links, and end the run. Act on an item only after the user approves it.
 
 ## 5. Update the ledger
 

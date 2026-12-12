@@ -10,14 +10,12 @@ Open with the answer and one overview diagram. Use prose for reasons, evidence, 
 
 ## Where notes go
 
-- Use `$DEV_VAULT`, or `~/Documents/somewhere.garden` if it is unset. Put Silk work in `Silk/<topic>/` and other work in `<project>/`.
-- Name the file for its content, for example `CI scripts audit.md`. Use `/tmp` only for scratch data such as query output and logs.
+- Put Silk work in `Silk/<topic>/` and other work in `<project>/`.
+- Name the file for its content, for example `CI scripts audit.md`.
 - The filename is the title. Never start a note with an H1. Begin with frontmatter, then the lead or an `##`.
 - Frontmatter must be valid YAML. Write lists as `- item` lines. A wikilink is the whole value of its own property (`superseded-by: "[[Note]]"`), never mixed into prose.
-- Set `status: needs-review` and `date: YYYY-MM-DD`, and tell the user the path.
-- A plan or spec waits for the user's approval before anyone builds it. Findings that need action don't wait on the note: file each as an item awaiting approval in the project's task tracker, linked to its section, and end the run.
+- Set `status: needs-review` and `date: YYYY-MM-DD`.
 - Before overwriting a note, check it for the user's annotations (`rg -n '%%|\{>>' <note>`). Keep any you find, or ask.
-- Prose follows clear-voice.
 
 ## Pick the format
 
