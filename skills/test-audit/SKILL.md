@@ -1,7 +1,7 @@
 ---
 name: test-audit
 description: >-
-  Apply the Verification rules in PHILOSOPHY.md when adding or changing tests, auditing a suite, or considering more CI machines.
+  Apply the test rules when adding or changing tests, auditing a suite, or considering more CI machines.
   Find real-time waits, slow or flaky tests, tests tied to internals, and untested lifecycle states.
   Use for "audit tests", "why is the suite slow", "find flaky tests", or "/test-audit".
   Land fixes that preserve coverage and submit deletions for review.
@@ -13,7 +13,7 @@ Test behaviour callers can observe. Make the suite fast enough to run on each ch
 
 ## Rules
 
-Findings cite these ids. They come from the Verification section of [PHILOSOPHY.md](../../philosophy/PHILOSOPHY.md).
+Findings cite these ids. This skill is the one home for test rules. [PHILOSOPHY.md](../../philosophy/PHILOSOPHY.md) covers design, including the state machines T7 tests.
 
 - **T1 Outside in.** Test behaviour through the system's boundary: end to end, API, integration. Unit tests are for pure functions whose cases multiply, such as parsers, validators and calculations.
 - **T2 No real time.** No test waits on a wall-clock duration.
@@ -27,6 +27,7 @@ Findings cite these ids. They come from the Verification section of [PHILOSOPHY.
 - **T6 Slow means act.** A slow test is always worked on, in this order: make it fast (mocked time, shared setup), move it to a faster layer, merge it with a neighbour covering the same behaviour, and only then delete it. Deleting needs proof (see Retention).
 - **T7 Lifecycles reach every state.** A named state machine's tests reach every state and test each of its written rules (what must never happen, what must eventually happen).
 - **T8 Changes carry tests.** Every behaviour change carries a test. A bug's regression test fails on the code before the fix, for the reason the bug describes.
+- **T9 Two tiers.** While an agent works, it runs the fast checks its change affects, such as the typecheck and the tests for the files it touched, in seconds. The full suite, browser tests included, runs before the change lands.
 
 ## Gate
 
@@ -67,7 +68,7 @@ Reject a new test that matches any pattern below. Investigate existing matches d
 2. **Scan.** Read the tests and the code they drive, read-only.
    - Find every T2 violation: sleeps, loops polling until a wall-clock deadline, real timers or retry delays inside the code under test, raised per-test timeouts.
    - Find every junk pattern, and every T1, T3, T5 and T7 break.
-   - A lifecycle still spread across flags and status strings is one finding that points at PHILOSOPHY. Rewriting it is separate work.
+   - A lifecycle still spread across flags and status strings is one finding that points at PHILOSOPHY's state machine principle. Rewriting it is separate work.
 3. **Report.** Write one vault report following the vault-writing skill.
    - Each finding has the test at `file:line`, the rule it breaks, the failure it would catch, what else covers it, the risk, the fix, and the command that checks the fix.
    - Rank by the estimated seconds a finding costs per suite run, biggest first. A flake's cost includes the reruns it causes.

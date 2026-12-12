@@ -13,7 +13,7 @@ A test suite exists so a person or an agent can trust its answer quickly: green 
 
 Speed matters most. People and agents skip verification they don't want to wait for, and a suite that burns CPU makes CI expensive.
 
-This skill holds any repo's tests to the Verification principles in PHILOSOPHY.md. It audits an existing suite and fixes what it finds. It also gates every test an agent writes, so the suite stays trustworthy and fast: tests of behaviour, deterministic, and cheap to run.
+This skill holds any repo's tests to its own test rules. It audits an existing suite and fixes what it finds. It also gates every test an agent writes, so the suite stays trustworthy and fast: tests of behaviour, deterministic, and cheap to run.
 
 ## Non-goals
 
@@ -42,7 +42,7 @@ A repo with a test suite that runs locally. AC2 uses Topiary at `b4e8592`. AC10 
 
 - Agent skill
 - Vault report
-- PHILOSOPHY.md (the Verification principles it enforces)
+- PHILOSOPHY.md (the state machine principle that T7 tests)
 
 ## Cost and scale
 
