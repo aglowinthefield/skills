@@ -1,6 +1,6 @@
 ---
 name: clear-voice
-description: ClearStack's output style. Use for all agent output (replies, commit messages, PR bodies, handoff notes, run-record entries, code comments, docs), or when told to apply clear-voice.
+description: The output style for everything an agent writes. Use for all agent output (replies, commit messages, PR bodies, handoff notes, code comments, docs), or when told to apply clear-voice.
 ---
 
 # Clear voice
