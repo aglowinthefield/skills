@@ -1,6 +1,6 @@
 # skills
 
-Agent skills in plain Agent Skills format, plus `philosophy/PHILOSOPHY.md`.
+Agent skills in plain Agent Skills format.
 
 - Run the tests with `python3 -m unittest discover -s tests`.
 - The repo has no CI. Once the tests pass, commit, fast-forward `main` and push.

@@ -42,7 +42,6 @@ A repo with a test suite that runs locally. AC2 uses Topiary at `b4e8592`. AC10 
 
 - Agent skill
 - Vault report
-- PHILOSOPHY.md (the state machine principle that T7 tests)
 
 ## Cost and scale
 

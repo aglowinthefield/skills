@@ -13,7 +13,7 @@ Test behaviour callers can observe. Make the suite fast enough to run on each ch
 
 ## Rules
 
-Findings cite these ids. This skill is the one home for test rules. [PHILOSOPHY.md](../../philosophy/PHILOSOPHY.md) covers design, including the state machines T7 tests.
+Findings cite these ids.
 
 - **T1 Outside in.** Test behaviour through the system's boundary: end to end, API, integration. Unit tests are for pure functions whose cases multiply, such as parsers, validators and calculations.
 - **T2 No real time.** No test waits on a wall-clock duration.
@@ -68,7 +68,7 @@ Reject a new test that matches any pattern below. Investigate existing matches d
 2. **Scan.** Read the tests and the code they drive, read-only.
    - Find every T2 violation: sleeps, loops polling until a wall-clock deadline, real timers or retry delays inside the code under test, raised per-test timeouts.
    - Find every junk pattern, and every T1, T3, T5 and T7 break.
-   - A lifecycle still spread across flags and status strings is one finding that points at PHILOSOPHY's state machine principle. Rewriting it is separate work.
+   - A lifecycle still spread across flags and status strings is one finding: it should be a named state machine, an enum of states with one transition function. Rewriting it is separate work.
 3. **Report.** Write one vault report following the vault-writing skill.
    - Each finding has the test at `file:line`, the rule it breaks, the failure it would catch, what else covers it, the risk, the fix, and the command that checks the fix.
    - Rank by the estimated seconds a finding costs per suite run, biggest first. A flake's cost includes the reruns it causes.
