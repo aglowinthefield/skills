@@ -23,13 +23,14 @@ This page is the why. The how lives in skills and in the agent instructions file
 
 ## People and agents
 
-**People approve intent and landing.** Everything between belongs to the automation. A person's attention is the scarcest resource, so it goes where judgement matters.
-- You approve the spec and the merge, nothing in between.
-- You move a card to Ready and press Approve.
+**People approve intent and risk, and evidence lands the rest.** A person decides what to build and which changes are too risky to land alone. Any other change lands without a person once its checks pass, a reviewer from another model family passes it against what was asked, and one revert undoes it. A person's attention is the scarcest resource, so it goes to intent and to changes that can't be undone.
+- You approve the spec. The agent merges each change that passes, and you read what landed afterwards.
+- Deleting data, rewriting published history and publishing wait for a person, unless the project grants standing approval.
+- An audit files its findings as items awaiting approval and ends its run. You approve or drop them in one pass, and any agent can pick up an approved item.
 
-**Work skips a person only with explicit criteria and a loop guard.** "It seemed small" is never the criterion.
-- Merge conflicts on a card are repaired automatically, at most 3 times per card.
-- Failing checks go back to the agent, at most 3 times per change.
+**An automated loop stops when it stops making progress.** A retry repeats only while each attempt changes the outcome. When the same check fails twice for the same reason, or two fixes built on one premise both fail, the loop stops and hands over both attempts and the shared cause. A fixed retry count stops a loop that was about to succeed and lets a stuck one burn every attempt.
+- Failing checks go back to the agent until a failure repeats with the same cause. Then a person gets both attempts.
+- A merge-conflict repair that produces the same conflict again stops instead of trying a third time.
 
 **Code does what code can, and a model only judges.** Use the smallest model that can make the call, have it return structured output, and let code act on it. Code is free, deterministic and testable.
 - A small model only classifies a person's reply, and code puts the answer in place.
@@ -77,9 +78,9 @@ Holistic tests survive refactors and say what matters. A wall of unit tests burn
 **Core work fails loudly, and courtesies fail softly.** A failed run, merge or migration stops and says why. A failed comment, reaction or notification logs and lets the work go on. Nothing fails silently.
 - Posting a progress comment or a reaction logs on failure and never blocks the run.
 
-**Every automated loop has a cap and a visible cost.** You can see the cost per unit of work: per task, per change, per run. A runaway loop is a failure mode, so caps stay on.
-- Every agent run records its token cost, and loop guards always apply.
-- A watcher stops after a set number of attempts on a change and hands it to a person.
+**Every automated loop has a visible cost and a backstop.** You can see the cost per unit of work: per task, per change, per run. Besides the progress rule, each run has a time or token ceiling set so high that only a runaway reaches it. Reaching it is a failure that says so.
+- Every agent run records its token cost.
+- A run that reaches its ceiling stops, records why, and hands the task to a person.
 
 **Schema changes add, and destructive changes stand alone.** Additive changes run automatically. A drop, rewrite or backfill takes a backup, runs as its own named step, and has a check that proves it finished.
 - New columns are added at startup.
