@@ -71,7 +71,15 @@ For each candidate, record:
 
 ## 5. Report
 
-Write the report from [references/report.md](references/report.md), export it with the vault-report skill, and give the user the note path. Don't propose interfaces yet.
+Read `~/.agents/skills/vault-writing/SKILL.md` and write the report as it says: where it goes, its format, its diagrams, and the check before handing it over. Give the user the note path. The report holds, in order:
+
+1. **Lead:** the top recommendation and what it removes.
+2. **Concept count:** each count from step 1, now and after the `Strong` candidates.
+3. **Current and target containers:** two diagrams side by side, with what goes away marked on the current side.
+4. **One card per candidate,** ordered by strength: the move, strength and effort, the C4 element and failed check ids, files, a before-and-after diagram, the problem and the solution in one sentence each, wins in vocabulary terms, the speed effect, and any ADR it reopens.
+5. **Checked, clean:** collapsed, listing the checks that passed and how the counts were taken.
+
+Don't propose interfaces yet.
 
 Ask the user: "Which of these do you want to explore?"
 
