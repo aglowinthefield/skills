@@ -1,0 +1,435 @@
+#!/usr/bin/env python3
+"""Digest Pi session transcripts into the signals a retro needs.
+
+Usage:
+  session-digest                  the current session ($PI_SESSION_FILE)
+  session-digest FILE|DIR|ID ...  session files, directories of them, or id prefixes
+  session-digest --last N [DIR]   the N newest sessions for the current directory (or DIR)
+  session-digest FILE --show L    one entry in full (clipped), with the results of its tool calls
+
+Prints five sections: operator messages, failed tool calls grouped by
+signature, repeated calls, inline scripts written more than once, and asks
+put to the operator with the reply each got. Every example cites
+`S<n>:L<line>`, the session label and the 1-based line in its .jsonl file,
+so you can open the exact entry with a ranged read.
+"""
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+
+SESSIONS = os.path.expanduser("~/.pi/agent/sessions")
+
+ERRORISH = re.compile(
+    r"error|fatal|not found|no such|denied|refused|fail|cannot|can't|could not|unrecognized|invalid|"
+    r"unknown|blocked|killed|timed out|aborted|traceback|exception|usage:|not allowed|conflict|rejected",
+    re.I,
+)
+EXIT = re.compile(r"Command exited with code (\d+)")
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+PATH = re.compile(r"(?:~|\.{1,2})?/[\w.@~+%-]+(?:/[\w.@~+%-]*)+")
+HEXID = re.compile(r"\b[0-9a-f]{7,}(?:-[0-9a-f]{4,})*\b", re.I)
+NUM = re.compile(r"\b\d+(?:\.\d+)?\b")
+QUOTED = re.compile(r"'[^'\n]{1,80}'|\"[^\"\n]{1,80}\"")
+ASK = re.compile(
+    r"\[\[(Needs you|Decision|Blocked)|\b(want me to|should I|shall I|do you want|would you like|"
+    r"let me know if|ok to|okay to|before I (commit|push|merge|open))\b",
+    re.I,
+)
+APPROVAL = re.compile(
+    r"^\s*(y|ya|yes|yep|yeah|ok|okay|sure|go|go ahead|do it|ship it|lgtm|please|sounds good|proceed|"
+    r"continue|approved|fine|yes please|yup)\b[\s.!]*",
+    re.I,
+)
+# Tools whose second word is data (a pattern, a file), not a subcommand.
+DATA_TOOLS = {"grep", "rg", "sed", "awk", "cat", "head", "tail", "ls", "find", "echo", "printf", "wc",
+              "sort", "uniq", "jq", "curl", "cut", "tr", "xargs", "diff", "file", "stat", "du", "open"}
+SKIP_SEGMENTS = {"cd", "echo", "printf", "true", ":", "set", "export", "source", "."}
+WRAPPERS = {"sudo", "time", "env", "command", "exec", "nice"}
+NOISE = DATA_TOOLS | {"python", "python3", "node", "bash", "sh", "zsh", "mktemp", "pwd", "date", "which", "sleep"}
+INLINE = re.compile(r"(?<![\w.-])(python3?|node|bun|deno|ruby|perl|bash|sh|zsh)\b[^\n]*(<<-?\s*['\"]?\w+|\s-[ce]\s)")
+
+
+def clip(text, n):
+    text = " ".join(str(text).split())
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def normalize(text):
+    text = PATH.sub("<path>", text)
+    text = HEXID.sub("<id>", text)
+    text = QUOTED.sub("'…'", text)
+    return NUM.sub("N", text)
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    return "\n".join(p.get("text", "") for p in content or [] if isinstance(p, dict) and p.get("type") == "text")
+
+
+def signature(tool, text):
+    text = ANSI.sub("", text)
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    code = None
+    if lines and EXIT.search(lines[-1]):
+        code = EXIT.search(lines[-1]).group(1)
+        lines = lines[:-1]
+    lines = [l for l in lines if not l.startswith("Tool calls made before the failure")] or lines
+    hits = [l for l in lines if ERRORISH.search(l)]
+    line = hits[-1] if hits else (lines[-1] if lines else "<no output>")
+    sig = clip(normalize(line), 110)
+    return f"exit {code}: {sig}" if code else sig
+
+
+def segment_shape(seg):
+    tokens = seg.split()
+    while tokens and (re.match(r"^\w+=", tokens[0]) or tokens[0] in WRAPPERS):
+        tokens = tokens[1:]
+    if tokens and tokens[0] == "timeout":
+        tokens = tokens[2:] if len(tokens) > 2 and not tokens[1].startswith("-") else tokens[1:]
+    if not tokens or tokens[0] in SKIP_SEGMENTS:
+        return None
+    word = os.path.basename(tokens[0].strip("()"))
+    if not re.match(r"^[\w.+-]+$", word):
+        return None
+    if len(tokens) > 1 and word not in DATA_TOOLS and re.match(r"^[a-z][a-z0-9-]*(:[a-z-]+)?$", tokens[1]):
+        word += " " + tokens[1]
+    return word
+
+
+def bash_shape(cmd):
+    head = []
+    for line in cmd.splitlines():
+        head.append(line.rstrip("\\"))
+        if "<<" in line:
+            break
+    parts = []
+    for seg in re.split(r"&&|\|\||;|\||\n|\$\(|`", " ".join(head)):
+        shape = segment_shape(seg)
+        if shape and (not parts or parts[-1] != shape):
+            parts.append(shape)
+    return " → ".join(parts[:6]) or None
+
+
+def inline_script(name, args):
+    """Return (kind, body) for a call that carries a hand-written script."""
+    if name == "codemode":
+        return "codemode", args.get("code", "")
+    if name == "bash":
+        cmd = args.get("command", "")
+        m = INLINE.search(cmd)
+        if m and cmd.count("\n") >= 6:
+            return m.group(1), cmd
+    return None
+
+
+def first_code_line(body):
+    m = INLINE.search(body)
+    rest = body[m.end():].partition("\n")[2] if m else body
+    for line in rest.splitlines():
+        line = line.strip()
+        if line and not line.startswith(("#", "//", "cd ", "import ", "from ", "const r = await Promise")):
+            return clip(line, 90)
+    return clip(body.strip().partition("\n")[0], 90)
+
+
+STRINGS = re.compile(r"'''.*?'''|\"\"\".*?\"\"\"|`[^`]*`|'(?:\\.|[^'\\\n])*'|\"(?:\\.|[^\"\\\n])*\"", re.S)
+
+
+def words(kind, body):
+    """Identifiers that say what a script does. Shell scripts drop string literals, so the same
+    edit on different files matches; codemode keeps them, since its tool names and commands live
+    in strings."""
+    if kind == "codemode":
+        body = PATH.sub(" ", body)
+    else:
+        m = INLINE.search(body)
+        body = STRINGS.sub(" ", body[m.end():] if m else body)
+    return set(re.findall(r"[A-Za-z_][\w.]{2,}", body)) - {"await", "const", "let", "text", "return"}
+
+
+def similar(a, b):
+    if len(a) < 4 or len(b) < 4:
+        return a == b
+    return len(a & b) / len(a | b) >= 0.5
+
+
+class Session:
+    def __init__(self, label, path):
+        self.label, self.path = label, path
+        self.cwd = self.title = self.started = ""
+        self.users = []          # (line, text)
+        self.calls = {}          # call id -> (line, name, args)
+        self.failures = []       # (line, tool, signature, call summary)
+        self.call_order = []     # (line, name, args)
+        self.asks = []           # (line, ask text, reply text or None)
+        self.last_text = None    # (line, text) of the latest assistant text
+        self.errors = 0
+
+    def cite(self, line):
+        return f"{self.label}:L{line}"
+
+
+def read_session(label, path):
+    s = Session(label, path)
+    with open(path, errors="replace") as fh:
+        for n, raw in enumerate(fh, 1):
+            try:
+                o = json.loads(raw)
+            except ValueError:
+                continue
+            if o.get("type") == "session":
+                s.cwd, s.started = o.get("cwd", ""), o.get("timestamp", "")[:16].replace("T", " ")
+            elif o.get("type") == "session_info" and o.get("name"):
+                s.title = o["name"]
+            if not s.cwd and o.get("cwd"):
+                s.cwd, s.started = o["cwd"], o.get("timestamp", "")[:16].replace("T", " ")
+            m = o.get("message")
+            if not isinstance(m, dict):
+                continue
+            role = m.get("role")
+            if role == "user":
+                text = text_of(m.get("content"))
+                if s.last_text and ASK.search(s.last_text[1]):
+                    s.asks.append((s.last_text[0], s.last_text[1], text))
+                s.last_text = None
+                s.users.append((n, text))
+            elif role == "assistant":
+                content = m.get("content") or []
+                said = text_of(content).strip()
+                if said:
+                    s.last_text = (n, said)
+                for part in content:
+                    if isinstance(part, dict) and part.get("type") == "toolCall":
+                        args = part.get("arguments") or {}
+                        s.calls[part.get("id")] = (n, part.get("name"), args)
+                        s.call_order.append((n, part.get("name"), args))
+            elif role == "toolResult":
+                line, name, args = s.calls.get(m.get("toolCallId"), (n, m.get("toolName"), {}))
+                if m.get("isError"):
+                    s.errors += 1
+                    s.failures.append((line, name, signature(name, text_of(m.get("content"))), summarize(name, args)))
+                nested = m.get("nestedCalls")
+                for c in nested.get("calls", []) if isinstance(nested, dict) else []:
+                    cargs = c.get("arguments") or {}
+                    s.call_order.append((line, c.get("name"), cargs))
+                    if c.get("status") == "error":
+                        s.failures.append((line, f"codemode>{c.get('name')}",
+                                           clip(normalize(str(c.get("error", ""))), 110), summarize(c.get("name"), cargs)))
+    if s.last_text and ASK.search(s.last_text[1]):
+        s.asks.append((s.last_text[0], s.last_text[1], None))
+    return s
+
+
+def summarize(name, args):
+    if not isinstance(args, dict):
+        return clip(args, 100)
+    for key in ("command", "path", "code", "pattern", "action", "query"):
+        if key in args:
+            return clip(args[key], 100)
+    return clip(json.dumps(args), 100)
+
+
+def repeat_key(name, args):
+    if name in ("read", "edit", "write") and isinstance(args, dict):
+        return f"{name} {args.get('path')}"
+    return f"{name} {json.dumps(args, sort_keys=True)}"
+
+
+def resolve(targets, last):
+    files = []
+    if last:
+        dirs = targets or [os.path.join(SESSIONS, "--" + os.getcwd().strip("/").replace("/", "-") + "--")]
+        current = os.environ.get("PI_SESSION_FILE")
+        for d in dirs:
+            found = sorted(glob.glob(os.path.join(d, "*.jsonl")), key=os.path.getmtime, reverse=True)
+            files += [f for f in found if f != current][:last]
+        return files
+    for t in targets or [os.environ.get("PI_SESSION_FILE", "")]:
+        if os.path.isfile(t):
+            files.append(t)
+        elif os.path.isdir(t):
+            files += sorted(glob.glob(os.path.join(t, "*.jsonl")))
+        elif t:
+            files += sorted(glob.glob(os.path.join(SESSIONS, "*", f"*{t}*.jsonl")))
+    return files
+
+
+def show(path, line):
+    """Print the entry at `line` and the results of any tool calls it made."""
+    with open(path, errors="replace") as fh:
+        lines = fh.readlines()
+    o = json.loads(lines[line - 1])
+    m = o.get("message") if isinstance(o.get("message"), dict) else o
+    print(f"L{line} {m.get('role') or o.get('type')}")
+    ids = set()
+    if isinstance(m.get("content"), list):
+        for part in m["content"]:
+            if part.get("type") == "text":
+                print(clip_block(part["text"]))
+            elif part.get("type") == "toolCall":
+                ids.add(part.get("id"))
+                print(f"-- call {part.get('name')}\n" + clip_block(json.dumps(part.get("arguments"), indent=1)))
+    else:
+        print(clip_block(text_of(m.get("content"))))
+    for n, raw in enumerate(lines[line:], line + 1):
+        if not ids:
+            break
+        r = json.loads(raw).get("message") or {}
+        if r.get("role") == "toolResult" and r.get("toolCallId") in ids:
+            ids.discard(r["toolCallId"])
+            flag = " ERROR" if r.get("isError") else ""
+            print(f"-- result L{n}{flag}\n" + clip_block(text_of(r.get("content"))))
+
+
+def clip_block(text, limit=1500):
+    return text if len(text) <= limit else text[:limit] + f"\n… ({len(text) - limit} more chars)"
+
+
+def more(items, top):
+    return f"  … +{len(items) - top} more (raise --top)" if len(items) > top else None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("targets", nargs="*", help="session files, directories, or id prefixes")
+    ap.add_argument("--last", type=int, default=0, help="newest N sessions in the cwd's session dir, or in each DIR")
+    ap.add_argument("--top", type=int, default=15, help="rows per section (default 15)")
+    ap.add_argument("--show", type=int, metavar="LINE", help="print one entry of a single session file")
+    opts = ap.parse_args()
+
+    files = resolve(opts.targets, opts.last)
+    if not files:
+        sys.exit("session-digest: no session files found. Pass a path, a directory, or an id prefix.")
+    if opts.show:
+        return show(files[0], opts.show)
+    sessions = [read_session(f"S{i}", f) for i, f in enumerate(files, 1)]
+    out = []
+    say = out.append
+
+    say("# Sessions")
+    for s in sessions:
+        calls = len(s.call_order)
+        rate = f"{100 * s.errors / calls:.0f}%" if calls else "-"
+        say(f"{s.label} {s.started} {s.cwd} · {s.title or 'untitled'}")
+        say(f"   {len(s.users)} operator msgs · {calls} tool calls · {s.errors} errors ({rate}) · {len(s.asks)} asks · {s.path}")
+
+    say("\n# Operator messages")
+    for s in sessions:
+        for line, text in s.users[: opts.top]:
+            say(f"{s.cite(line)} {clip(text, 160)}")
+        if more(s.users, opts.top):
+            say(more(s.users, opts.top))
+
+    say("\n# Failed calls by signature")
+    groups = defaultdict(list)
+    for s in sessions:
+        for line, tool, sig, call in s.failures:
+            groups[(tool, sig)].append((s, line, call))
+    ranked = sorted(groups.items(), key=lambda kv: -len(kv[1]))
+    for (tool, sig), hits in ranked[: opts.top]:
+        n_sessions = len({h[0].label for h in hits})
+        say(f"{len(hits)}× {tool} [{n_sessions} session(s)] {sig}")
+        for s, line, call in hits[:2]:
+            say(f"    {s.cite(line)} {call}")
+    if more(ranked, opts.top):
+        say(more(ranked, opts.top))
+
+    say("\n# Repeated command shapes (≥3 in one session, or in ≥2 sessions)")
+    shapes = defaultdict(list)
+    for s in sessions:
+        for line, name, args in s.call_order:
+            if name == "bash" and isinstance(args, dict):
+                shape = bash_shape(args.get("command", ""))
+                if shape:
+                    shapes[shape].append((s, line))
+    rows = []
+    for shape, hits in shapes.items():
+        per = Counter(h[0].label for h in hits)
+        if set(shape.split(" → ")) <= NOISE:
+            continue
+        if max(per.values()) >= 3 or len(per) >= 2:
+            rows.append((len(per), len(hits), shape, hits))
+    rows.sort(key=lambda r: (-r[0], -r[1]))
+    for n_sessions, count, shape, hits in rows[: opts.top]:
+        say(f"{count}× in {n_sessions} session(s): {shape}   e.g. {', '.join(h[0].cite(h[1]) for h in hits[:3])}")
+    if more(rows, opts.top):
+        say(more(rows, opts.top))
+
+    say("\n# Identical calls repeated in one session")
+    rows = []
+    for s in sessions:
+        seen = defaultdict(list)
+        for line, name, args in s.call_order:
+            seen[repeat_key(name, args)].append(line)
+        for key, lines in seen.items():
+            if len(lines) >= 2 and not key.startswith(("edit ", "write ")):
+                rows.append((len(lines), s, key, lines))
+    rows.sort(key=lambda r: -r[0])
+    for count, s, key, lines in rows[: opts.top]:
+        say(f"{count}× {clip(key, 110)}   at {', '.join(s.cite(l) for l in lines[:4])}")
+    if more(rows, opts.top):
+        say(more(rows, opts.top))
+
+    say("\n# Inline scripts written more than once (clustered by shared identifiers), top per kind")
+    scripts = []
+    for s in sessions:
+        for line, name, args in s.call_order:
+            found = inline_script(name, args if isinstance(args, dict) else {})
+            if found:
+                scripts.append((s, line, found[0], found[1], words(*found)))
+    clusters = []
+    for item in scripts:
+        for cluster in clusters:
+            if item[2] == cluster[0][2] and similar(cluster[0][4], item[4]):
+                cluster.append(item)
+                break
+        else:
+            clusters.append([item])
+    clusters = [c for c in clusters if len(c) >= 2]
+    clusters.sort(key=lambda c: (-len({i[0].label for i in c}), -len(c)))
+    shown = Counter()
+    for c in clusters:
+        shown[c[0][2]] += 1
+        if shown[c[0][2]] > max(3, opts.top // 3):
+            continue
+        sizes = sorted(i[3].count("\n") + 1 for i in c)
+        common = set.intersection(*(i[4] for i in c))
+        say(f"{len(c)}× {c[0][2]} in {len({i[0].label for i in c})} session(s), {sizes[0]}-{sizes[-1]} lines: "
+            f"{first_code_line(c[0][3])}")
+        say(f"    shared: {clip(', '.join(sorted(common)), 110) or '-'}")
+        say(f"    at {', '.join(i[0].cite(i[1]) for i in c[:5])}")
+    hidden = sum(max(0, n - max(3, opts.top // 3)) for n in shown.values())
+    if hidden:
+        say(f"  … +{hidden} more (raise --top)")
+
+    say("\n# Asks put to the operator, with the reply")
+    asks = []
+    for s in sessions:
+        for line, ask, reply in s.asks:
+            if reply is None:
+                verdict = "no reply (session ended)"
+            elif reply.lstrip().startswith("<skill"):
+                verdict = "operator invoked a skill instead of answering"
+            elif APPROVAL.match(reply) and len(reply) < 60:
+                verdict = f"APPROVED AS-IS: {clip(reply, 60)}"
+            else:
+                verdict = f"reply: {clip(reply, 100)}"
+            asks.append((not verdict.startswith("APPROVED"), s, line, ask, verdict))
+    asks.sort(key=lambda a: a[0])
+    for _, s, line, ask, verdict in asks[: opts.top * 2]:
+        hook = next((l for l in ask.splitlines() if ASK.search(l)), ask)
+        say(f"{s.cite(line)} {clip(hook, 150)}\n    → {verdict}")
+    if more(asks, opts.top * 2):
+        say(more(asks, opts.top * 2))
+
+    print("\n".join(out))
+
+
+if __name__ == "__main__":
+    main()
