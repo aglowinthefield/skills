@@ -1,0 +1,5 @@
+interface:
+  display_name: "Simplify Architecture"
+  short_description: "Map a codebase to C4 and find what to delete, collapse, or deepen"
+policy:
+  allow_implicit_invocation: false
