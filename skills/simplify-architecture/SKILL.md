@@ -16,7 +16,7 @@ The run finds the smallest architecture that meets the goals, maps it to a C4 mo
 
 When candidates or designs conflict, decide in this order:
 
-1. **One concept, one module.** Choose abstraction over duplication: a domain rule in two places goes behind one deep module now. A seam still needs two adapters.
+1. **One concept, one module.** Compare two copies of a rule on invariant, callers and change history, and merge them only when those match. The merged module must pass the deletion test too. A seam still needs two adapters.
 2. **Maintainability.** Changes, bugs and tests concentrate in one module. Fewer concepts beat fewer lines.
 3. **Speed.** Fewer processes, network hops, round trips and serialization steps on the hot path. Estimate cost per request at 10 times today's load.
 4. **Agent mapping.** An agent finds the component that owns a task in `ARCHITECTURE.md` with one lookup. It then reads only that component's interface and tests.
@@ -61,12 +61,17 @@ Hunt in this order, because removing beats rearranging:
 
 Also note friction the list misses, such as functions extracted for testing while the bugs live in how they're called.
 
+Before calling anything unused, or proposing a delete or collapse, pass the gate:
+
+- **Consumers:** search beyond app imports: re-exports, dynamic imports, root scripts, CI, scheduled jobs, infra config and its budgets, persisted data, and released clients. An unknown consumer makes the claim unknown, not clean.
+- **Guarantees:** name what the thing protects (a trust zone or credential split, a failure or retry policy, a cadence) and show where that guarantee lands after the move. If it lands nowhere, the candidate is wrong.
+
 For each candidate, record:
 
 - the files and the C4 element it changes
 - the change to the concept count
 - the speed effect on the hot path, marked `MEASURED` when a quick benchmark is cheap, or `INFERRED` with how to check it
-- the dependency category, and which tests replace which
+- the dependency category, and which tests it deletes, keeps or adds
 - strength (`Strong`, `Worth exploring`, `Speculative`), with effort (S, M, L) beside it, never folded in
 
 ## 5. Report
@@ -77,7 +82,7 @@ Read `~/.agents/skills/vault-writing/SKILL.md` and write the report as it says: 
 2. **Concept count:** each count from step 1, now and after the `Strong` candidates.
 3. **Current and target containers:** two diagrams side by side, with what goes away marked on the current side.
 4. **One card per candidate,** ordered by strength: the move, strength and effort, the C4 element and failed check ids, files, a before-and-after diagram, the problem and the solution in one sentence each, wins in vocabulary terms, the speed effect, and any ADR it reopens.
-5. **Checked, clean:** collapsed, listing the checks that passed and how the counts were taken.
+5. **Coverage and unknowns:** collapsed. Mark each check passed, failed or inconclusive, with what was examined, list the checks not run, and say how the counts were taken.
 
 Don't propose interfaces yet.
 

@@ -60,7 +60,7 @@ Leave out the tactical patterns (a repository, factory or domain event class per
 - **The deletion test.** Imagine deleting the module. If complexity vanishes, it was a pass-through. If complexity reappears across its callers, it was earning its place.
 - **The interface is the test surface.** Callers and tests cross the same seam. A test that has to reach past the interface means the module has the wrong shape.
 - **One adapter means a hypothetical seam; two adapters mean a real one.** Production plus an in-memory test adapter counts as two.
-- **Two copies is enough.** A domain rule in two places is duplication now. Put it behind one module before a third copy appears.
+- **Two copies earn a comparison.** When two copies hold the same invariant for the same callers, put them behind one module. When they differ on purpose, keep both and say why.
 - **Accept dependencies, don't create them.** Pass the gateway in instead of constructing it inside.
 - **Return results, don't cause side effects.** `calculateDiscount(cart): Discount` tests more easily than `applyDiscount(cart): void`.
 
@@ -73,9 +73,11 @@ Classify a candidate's dependencies. The category decides how the simplified mod
 3. **Remote, owned:** your own process across a network. Define a port at the seam, with a network adapter for production and an in-memory adapter for tests. Before doing this, check whether the remote process should collapse into this one.
 4. **External:** a third party you don't control. Inject it through its anti-corruption adapter, and test with a fake adapter.
 
-## Tests: replace, don't layer
+## Tests: every test earns its place
 
-- Once tests exist at the simplified module's interface, delete the old tests on the shallow modules it absorbed.
+- A test stays only if it proves a guarantee nothing else proves: a behavior users see, an invariant, a concurrency or ordering rule, an authorization rule, or a migration. Name that guarantee or delete the test.
+- Delete tests that duplicate another test's guarantee, test past the interface, or cover deleted behavior. Once tests exist at the simplified module's interface, delete the old tests on the shallow modules it absorbed.
+- The repo's verification rules beat the dependency categories above. If it requires a real database for SQL, the stand-in doesn't replace it.
 - Tests assert on outcomes seen through the interface, not on internal state.
 - A test that must change when the implementation changes is testing past the interface.
 
