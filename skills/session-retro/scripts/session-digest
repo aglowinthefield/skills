@@ -41,10 +41,19 @@ ASK = re.compile(
     re.I,
 )
 APPROVAL = re.compile(
-    r"^\s*(y|ya|yes|yep|yeah|ok|okay|sure|go|go ahead|do it|ship it|lgtm|please|sounds good|proceed|"
+    r"^\s*(y|ya|yes|yep|yeah|ok|okay|sure|go|go ahead|do it|ship it|lgtm|sounds good|proceed|"
     r"continue|approved|fine|yes please|yup)\b[\s.!]*",
     re.I,
 )
+NEGATION = re.compile(r"\b(no|not|don'?t|stop|wait|hold|but|instead|never|cancel)\b", re.I)
+SECRETS = [
+    (re.compile(r"(authorization:\s*(?:bearer|basic|token)\s+)\S+", re.I), r"\1<redacted>"),
+    (re.compile(r"\b([\w-]*(?:api[_-]?key|token|secret|password|passwd|credential)s?[\"']?\s*[:=]\s*[\"']?)"
+                r"([^\s\"'&,;)]{4,})", re.I), r"\1<redacted>"),
+    (re.compile(r"(://)[^/\s:@]+:[^/\s@]+@"), r"\1<redacted>@"),
+    (re.compile(r"\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abpr]-[\w-]{10,}|AKIA[0-9A-Z]{16}"
+                r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})"), "<redacted>"),
+]
 # Tools whose second word is data (a pattern, a file), not a subcommand.
 DATA_TOOLS = {"grep", "rg", "sed", "awk", "cat", "head", "tail", "ls", "find", "echo", "printf", "wc",
               "sort", "uniq", "jq", "curl", "cut", "tr", "xargs", "diff", "file", "stat", "du", "open"}
@@ -54,8 +63,14 @@ NOISE = DATA_TOOLS | {"python", "python3", "node", "bash", "sh", "zsh", "mktemp"
 INLINE = re.compile(r"(?<![\w.-])(python3?|node|bun|deno|ruby|perl|bash|sh|zsh)\b[^\n]*(<<-?\s*['\"]?\w+|\s-[ce]\s)")
 
 
+def redact(text):
+    for pattern, replacement in SECRETS:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def clip(text, n):
-    text = " ".join(str(text).split())
+    text = redact(" ".join(str(text).split()))
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
@@ -69,6 +84,8 @@ def normalize(text):
 def text_of(content):
     if isinstance(content, str):
         return content
+    if not isinstance(content, list):
+        return ""
     return "\n".join(p.get("text", "") for p in content or [] if isinstance(p, dict) and p.get("type") == "text")
 
 
@@ -149,13 +166,22 @@ def words(kind, body):
         body = PATH.sub(" ", body)
     else:
         m = INLINE.search(body)
-        body = STRINGS.sub(" ", body[m.end():] if m else body)
-    return set(re.findall(r"[A-Za-z_][\w.]{2,}", body)) - {"await", "const", "let", "text", "return"}
+        # Keep word-like literals ('git', 'status'): they name the operation. Drop paths and prose.
+        body = STRINGS.sub(lambda q: q.group(0)[1:-1] if re.fullmatch(r"['\"][A-Za-z_][\w-]{1,30}['\"]", q.group(0)) else " ",
+                           body[m.end():] if m else body)
+    return set(re.findall(r"[A-Za-z_][\w.]{2,}", body)) - GLUE
+
+
+# Words every script uses, which say nothing about what this one does.
+GLUE = {"await", "const", "let", "var", "for", "return", "text", "options", "max_output_tokens", "typeof", "string",
+        "String", "JSON.stringify", "JSON.parse", "slice", "catch", "then", "map", "join", "split", "trim", "length",
+        "output", "value", "status", "reason", "fulfilled", "Promise.all", "Promise.allSettled", "console.log",
+        "import", "print", "open", "EOF"}
 
 
 def similar(a, b):
     if len(a) < 4 or len(b) < 4:
-        return a == b
+        return bool(a) and a == b
     return len(a & b) / len(a | b) >= 0.5
 
 
@@ -169,20 +195,30 @@ class Session:
         self.call_order = []     # (line, name, args)
         self.asks = []           # (line, ask text, reply text or None)
         self.last_text = None    # (line, text) of the latest assistant text
-        self.errors = 0
 
     def cite(self, line):
         return f"{self.label}:L{line}"
 
 
+def records(lines, start=1):
+    """Yield (line number, record) for each line that parses as a JSON object; skip the rest."""
+    for n, raw in enumerate(lines, start):
+        try:
+            o = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(o, dict):
+            yield n, o
+
+
+def as_dict(value):
+    return value if isinstance(value, dict) else {}
+
+
 def read_session(label, path):
     s = Session(label, path)
     with open(path, errors="replace") as fh:
-        for n, raw in enumerate(fh, 1):
-            try:
-                o = json.loads(raw)
-            except ValueError:
-                continue
+        for n, o in records(fh):
             if o.get("type") == "session":
                 s.cwd, s.started = o.get("cwd", ""), o.get("timestamp", "")[:16].replace("T", " ")
             elif o.get("type") == "session_info" and o.get("name"):
@@ -200,27 +236,27 @@ def read_session(label, path):
                 s.last_text = None
                 s.users.append((n, text))
             elif role == "assistant":
-                content = m.get("content") or []
+                content = m.get("content") if isinstance(m.get("content"), list) else []
                 said = text_of(content).strip()
                 if said:
                     s.last_text = (n, said)
                 for part in content:
                     if isinstance(part, dict) and part.get("type") == "toolCall":
-                        args = part.get("arguments") or {}
+                        args = as_dict(part.get("arguments"))
                         s.calls[part.get("id")] = (n, part.get("name"), args)
                         s.call_order.append((n, part.get("name"), args))
             elif role == "toolResult":
                 line, name, args = s.calls.get(m.get("toolCallId"), (n, m.get("toolName"), {}))
                 if m.get("isError"):
-                    s.errors += 1
                     s.failures.append((line, name, signature(name, text_of(m.get("content"))), summarize(name, args)))
-                nested = m.get("nestedCalls")
-                for c in nested.get("calls", []) if isinstance(nested, dict) else []:
-                    cargs = c.get("arguments") or {}
+                nested = as_dict(m.get("nestedCalls")).get("calls")
+                for c in nested if isinstance(nested, list) else []:
+                    c = as_dict(c)
+                    cargs = as_dict(c.get("arguments"))
                     s.call_order.append((line, c.get("name"), cargs))
                     if c.get("status") == "error":
                         s.failures.append((line, f"codemode>{c.get('name')}",
-                                           clip(normalize(str(c.get("error", ""))), 110), summarize(c.get("name"), cargs)))
+                                           signature(c.get("name"), str(c.get("error", ""))), summarize(c.get("name"), cargs)))
     if s.last_text and ASK.search(s.last_text[1]):
         s.asks.append((s.last_text[0], s.last_text[1], None))
     return s
@@ -236,7 +272,10 @@ def summarize(name, args):
 
 
 def repeat_key(name, args):
-    if name in ("read", "edit", "write") and isinstance(args, dict):
+    if name == "read" and isinstance(args, dict):
+        span = f" {args.get('offset')}+{args.get('limit')}" if args.get("offset") or args.get("limit") else ""
+        return f"read {args.get('path')}{span}"
+    if name in ("edit", "write") and isinstance(args, dict):
         return f"{name} {args.get('path')}"
     return f"{name} {json.dumps(args, sort_keys=True)}"
 
@@ -264,23 +303,26 @@ def show(path, line):
     """Print the entry at `line` and the results of any tool calls it made."""
     with open(path, errors="replace") as fh:
         lines = fh.readlines()
-    o = json.loads(lines[line - 1])
+    entry = next(records(lines[line - 1:line], line), None) if 0 < line <= len(lines) else None
+    if not entry:
+        sys.exit(f"session-digest: line {line} of {path} is not a JSON record (file has {len(lines)} lines)")
+    o = entry[1]
     m = o.get("message") if isinstance(o.get("message"), dict) else o
     print(f"L{line} {m.get('role') or o.get('type')}")
     ids = set()
     if isinstance(m.get("content"), list):
-        for part in m["content"]:
+        for part in map(as_dict, m["content"]):
             if part.get("type") == "text":
-                print(clip_block(part["text"]))
+                print(clip_block(str(part.get("text"))))
             elif part.get("type") == "toolCall":
                 ids.add(part.get("id"))
                 print(f"-- call {part.get('name')}\n" + clip_block(json.dumps(part.get("arguments"), indent=1)))
     else:
         print(clip_block(text_of(m.get("content"))))
-    for n, raw in enumerate(lines[line:], line + 1):
+    for n, o in records(lines[line:], line + 1):
         if not ids:
             break
-        r = json.loads(raw).get("message") or {}
+        r = as_dict(o.get("message"))
         if r.get("role") == "toolResult" and r.get("toolCallId") in ids:
             ids.discard(r["toolCallId"])
             flag = " ERROR" if r.get("isError") else ""
@@ -288,6 +330,7 @@ def show(path, line):
 
 
 def clip_block(text, limit=1500):
+    text = redact(text)
     return text if len(text) <= limit else text[:limit] + f"\n… ({len(text) - limit} more chars)"
 
 
@@ -315,9 +358,9 @@ def main():
     say("# Sessions")
     for s in sessions:
         calls = len(s.call_order)
-        rate = f"{100 * s.errors / calls:.0f}%" if calls else "-"
+        rate = f"{100 * len(s.failures) / calls:.0f}%" if calls else "-"
         say(f"{s.label} {s.started} {s.cwd} · {s.title or 'untitled'}")
-        say(f"   {len(s.users)} operator msgs · {calls} tool calls · {s.errors} errors ({rate}) · {len(s.asks)} asks · {s.path}")
+        say(f"   {len(s.users)} operator msgs · {calls} tool calls · {len(s.failures)} errors ({rate}) · {len(s.asks)} asks · {s.path}")
 
     say("\n# Operator messages")
     for s in sessions:
@@ -416,7 +459,7 @@ def main():
                 verdict = "no reply (session ended)"
             elif reply.lstrip().startswith("<skill"):
                 verdict = "operator invoked a skill instead of answering"
-            elif APPROVAL.match(reply) and len(reply) < 60:
+            elif APPROVAL.match(reply) and len(reply) < 60 and not NEGATION.search(reply):
                 verdict = f"APPROVED AS-IS: {clip(reply, 60)}"
             else:
                 verdict = f"reply: {clip(reply, 100)}"

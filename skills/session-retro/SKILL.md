@@ -72,10 +72,10 @@ An ask is too cautious when the agent could have answered it. Before you count o
 
 If all three answers are yes, the agent should have acted and named the choice in its report. An `APPROVED AS-IS` reply confirms it.
 
-These never need an ask:
+The agent instructions decide what's granted. Under the usual grants, these never need an ask:
 
 - commits, pushes to the agent's own branches, and opening or updating a change request
-- merging in a repo the operator owns once checks pass
+- merging in a repo the operator owns once checks and any reviewer verdict pass
 - screenshots and other evidence, and rerunning a check
 - creating and removing worktrees, and cleaning up the agent's own leftovers
 - "should I continue?" on work the operator asked for
@@ -83,7 +83,8 @@ These never need an ask:
 These do:
 
 - spending money, or deleting work the agent didn't create
-- releasing or publishing, or acting in someone else's repo without a grant
+- releasing or publishing, unless a repo's AGENTS.md or a skill grants standing approval
+- acting in someone else's repo without a grant
 - a product or taste call with no stated preference
 - credentials or a physical action
 - a plan that waits for approval by rule

@@ -55,6 +55,7 @@ class SessionDigestTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
+        self.tmp = tmp.name
         self.a = write(tmp.name, "a.jsonl", session("README.md"))
         self.b = write(tmp.name, "b.jsonl", session("server/board.ts"))
         self.out = digest(self.a, self.b)
@@ -70,6 +71,52 @@ class SessionDigestTest(unittest.TestCase):
 
     def test_bare_approval_of_an_ask_is_flagged(self):
         self.assertIn("S1:L9 [[Decision]] I'd open a PR. Want me to?\n    → APPROVED AS-IS: yes", self.out)
+
+    def test_refusal_is_not_counted_as_approval(self):
+        path = write(self.tmp, "c.jsonl", [
+            message("assistant", [{"type": "text", "text": "Want me to merge it?"}]),
+            message("user", [{"type": "text", "text": "yes, but do not merge"}]),
+        ])
+        out = digest(path)
+        self.assertIn("reply: yes, but do not merge", out)
+        self.assertNotIn("APPROVED AS-IS", out)
+
+    def test_secrets_are_redacted(self):
+        path = write(self.tmp, "d.jsonl", [
+            message("assistant", [call("c1", "bash", {"command": "curl -H 'Authorization: Bearer abc123secret' x"})]),
+            result("c1", "bash", "GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwx failed", error=True),
+        ])
+        for out in (digest(path), digest(path, "--show", 1)):
+            self.assertNotIn("abc123secret", out)
+            self.assertNotIn("ghp_abcdefghijklmnopqrstuvwx", out)
+
+    def test_malformed_lines_are_skipped(self):
+        path = Path(self.tmp) / "e.jsonl"
+        path.write_text('[1, 2]\n{"type": "message", "message": {"role": "assistant", "content": "plain"}}\n'
+                        '{"message": {"role": "toolResult", "isError": true, "content": 7, "nestedCalls": {"calls": [3]}}}\n'
+                        '{"truncated": \n')
+        self.assertIn("1 errors", digest(path))
+        failed = subprocess.run([str(DIGEST), str(path), "--show", "4"], capture_output=True, text=True)
+        self.assertIn("not a JSON record", failed.stderr)
+
+    def test_subagent_transcripts_are_read(self):
+        path = write(self.tmp, "f_transcript.jsonl", [
+            {"recordType": "message", "cwd": "/repo", "message": {"role": "assistant", "content": [
+                call("c1", "read", {"path": "/gone"})]}},
+            {"recordType": "message", "message": {"role": "toolResult", "toolCallId": "c1", "toolName": "read",
+                                                    "isError": True, "content": [{"type": "text", "text": "ENOENT: no such file"}]}},
+        ])
+        self.assertIn("1× read [1 session(s)] ENOENT", digest(path))
+
+    def test_reads_of_different_ranges_are_not_identical(self):
+        path = write(self.tmp, "g.jsonl", [
+            message("assistant", [call("c1", "read", {"path": "/a", "offset": 1, "limit": 50}),
+                                  call("c2", "read", {"path": "/a", "offset": 51, "limit": 50}),
+                                  call("c3", "read", {"path": "/b"}), call("c4", "read", {"path": "/b"})]),
+        ])
+        out = digest(path)
+        self.assertIn("2× read /b", out)
+        self.assertNotIn("read /a", out)
 
     def test_show_prints_the_call_and_its_result(self):
         out = digest(self.a, "--show", 3)
