@@ -16,7 +16,7 @@ Agent skills by aglowinthefield, in plain [Agent Skills](https://agentskills.io)
 | [`ykwim`](skills/ykwim/SKILL.md) | End a request with "ykwim?" and the agent restates what it thinks you mean, lists ambiguities with a recommended answer for each, and waits for your go-ahead. |
 | [`vault-report`](skills/vault-report/SKILL.md) | Exports a Tailwind + Mermaid HTML report into an Obsidian vault as themed notes, one per section plus an index. vault-writing uses it for reports. |
 | [`vault-writing`](skills/vault-writing/SKILL.md) | Writes Obsidian vault notes picture-first: diagrams for processes, architectures, boundaries and flaws, with a checker that enforces a prose budget and renders every Mermaid block in Obsidian. |
-| [`wrap-up`](skills/wrap-up/SKILL.md) | Before you close a session, sweeps it for loose ends (unpushed work, open decisions, facts worth saving) and asks which to finish, export, or drop. Run it as `/wrap-up`. |
+| [`wrap-up`](skills/wrap-up/SKILL.md) | Before you close a session, sweeps it for loose ends (unpushed work, open decisions, facts worth saving), finishes what is already approved, and asks only about decisions it needs to close. Run it as `/wrap-up`. |
 
 ## Install
 
@@ -87,7 +87,7 @@ Run `/wrap-up` before you close a session. The agent goes back through the conve
 - Earlier claims that turned out wrong.
 - Knowledge the next session needs, with a suggested home such as memory, the issue tracker, or a repo doc.
 
-It lists the items as finish now, export, or safe to drop, and asks which to act on. Selecting an item approves its commit, push, or post. Deleting work it didn't create still needs your say-so. It ends with a tally of where everything went. The skill only runs when you invoke it.
+It then finishes what you've already approved: landing done work, removing its merged worktrees and scratch files, and saving what the next session needs. Running the skill counts as that approval, for things the session created. Production deploys, force-pushes, deleting unmerged work, and new scope still need your say-so. It asks only the decisions it needs to close, in one list with a pick for each, and files other follow-ups where your agent instructions allow it. It ends with a small card designed for that session. The skill only runs when you invoke it.
 
 ## ykwim
 
