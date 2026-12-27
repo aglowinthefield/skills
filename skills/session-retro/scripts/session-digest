@@ -53,6 +53,8 @@ SECRETS = [
     (re.compile(r"(://)[^/\s:@]+:[^/\s@]+@"), r"\1<redacted>@"),
     (re.compile(r"\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abpr]-[\w-]{10,}|AKIA[0-9A-Z]{16}"
                 r"|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,})"), "<redacted>"),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b"), "<email>"),
+    (re.compile(r"\+\d{10,15}\b|(?<![\w.-])\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b"), "<phone>"),
 ]
 # Tools whose second word is data (a pattern, a file), not a subcommand.
 DATA_TOOLS = {"grep", "rg", "sed", "awk", "cat", "head", "tail", "ls", "find", "echo", "printf", "wc",

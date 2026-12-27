@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+"""The fixed half of the weekly session retro: what it reads, what it may propose, and when it stops.
+
+Usage:
+  retro-loop leads                write the leads since the last run, and print a summary
+  retro-loop rate HIT [--could RE] [--days N]   count the roots where a shell call matched HIT
+  retro-loop status               open proposals, fixes to measure, and the off rule
+  retro-loop propose FILE         check one proposal and record it
+  retro-loop answer ID yes|no WORDS     record the operator's answer, in their words
+  retro-loop landed ID COMMIT     record that an accepted fix landed
+  retro-loop measure ID           measure a landed fix, and record whether it worked
+  retro-loop judge ID BEFORE AFTER WHY [ROOT ...]   the same from your own counts, such as 4/30 1/20
+  retro-loop finish SUMMARY       end a run
+  retro-loop check-finished       exit 1 unless this service run finished
+
+A root is one session with all its subagents, or one Topiary card. State is a JSONL ledger in
+~/.local/state/retro-loop. The agent running the loop must not edit this file or the ledger.
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import shutil
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+sys.dont_write_bytecode = True
+_loader = SourceFileLoader("session_digest", os.path.join(os.path.dirname(os.path.realpath(__file__)), "session-digest"))
+digest = module_from_spec(spec_from_loader("session_digest", _loader))
+_loader.exec_module(digest)
+
+SESSIONS = os.environ.get("RETRO_SESSIONS", digest.SESSIONS)
+STATE = os.environ.get("RETRO_STATE", os.path.expanduser("~/.local/state/retro-loop"))
+SETTINGS = os.environ.get("RETRO_SETTINGS", os.path.expanduser("~/.pi/agent/settings.json"))
+LEDGER = os.path.join(STATE, "ledger.jsonl")
+RUN = os.path.join(STATE, "run.json")
+LEADS = os.path.join(STATE, "leads")
+
+MAX_PER_RUN = 3
+MAX_WAITING = 3
+MIN_ROOTS = 3
+MIN_DAYS = 2
+MEASURE_DAYS = 14
+MEASURE_ROOTS = 10
+OFF_RUN = 8
+OFF_WORKED = 3
+IDLE_RUNS = 4
+STALE_DAYS = 14
+CARD = re.compile(r"topiary-worktrees-([0-9a-f-]{36})")
+
+
+def die(why):
+    sys.exit(f"retro-loop: {why}")
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def parse(ts):
+    try:
+        at = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
+        return at if at.tzinfo else at.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+def invocation():
+    """The systemd run this is part of, or None by hand."""
+    return os.environ.get("INVOCATION_ID")
+
+
+def ledger():
+    if not os.path.exists(LEDGER):
+        return []
+    with open(LEDGER) as fh:
+        return [json.loads(line) for line in fh if line.strip()]
+
+
+def record(event, **fields):
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    with open(LEDGER, "a") as fh:
+        fh.write(json.dumps({"at": now().isoformat(), "event": event, **fields}) + "\n")
+
+
+# --- Sessions ---------------------------------------------------------------
+
+def root_of(path):
+    """The session or card a transcript belongs to, or None for the loop's own runs."""
+    slug, _, rest = os.path.relpath(path, SESSIONS).partition(os.sep)
+    if slug.endswith("-retro-loop--"):
+        return None
+    card = CARD.search(slug)
+    if card:
+        return f"card:{card.group(1)[:8]}"
+    return rest.split(os.sep)[0].removesuffix(".jsonl").rpartition("_")[2]
+
+
+def transcripts(since):
+    """Every session file touched since then. subagent-artifacts holds second copies of child sessions."""
+    for folder, dirs, files in os.walk(SESSIONS):
+        dirs[:] = [d for d in dirs if d != "subagent-artifacts"]
+        for name in files:
+            path = os.path.join(folder, name)
+            if name.endswith(".jsonl") and os.path.getmtime(path) >= since.timestamp() and root_of(path):
+                yield path
+
+
+def shell_calls(path, since, until):
+    """Yield (time, line, command, result) for each shell call in the window."""
+    calls = {}
+    with open(path, errors="replace") as fh:
+        for n, o in digest.records(fh):
+            m = digest.as_dict(o.get("message"))
+            at = parse(o.get("timestamp"))
+            if not at or not since <= at < until:
+                continue
+            if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                for part in map(digest.as_dict, m["content"]):
+                    if part.get("type") == "toolCall" and str(part.get("name")).lower() == "bash":
+                        calls[part.get("id")] = (at, n, str(digest.as_dict(part.get("arguments")).get("command", "")))
+            elif m.get("role") == "toolResult" and m.get("toolCallId") in calls:
+                yield (*calls.pop(m["toolCallId"]), digest.text_of(m.get("content")))
+
+
+def rate(hit, could, since, until):
+    """Roots where a shell call matched `could`, and the {root: [(time, cite)]} where one also matched `hit`.
+
+    `hit` sees the command, then "\\n=> " and the start and end of its output.
+    """
+    able, hits = set(), defaultdict(list)
+    for path in transcripts(since):
+        root = root_of(path)
+        for at, line, command, result in shell_calls(path, since, until):
+            if not could.search(command[:4000]):
+                continue
+            able.add(root)
+            if hit.search(f"{command[:4000]}\n=> {result[:2000]}\n{result[-2000:]}"):
+                hits[root].append((at, f"{os.path.relpath(path, SESSIONS)}:{line}"))
+    return able, hits
+
+
+def leads():
+    entries = ledger()
+    off = off_reason(entries)
+    if off:
+        record("stopped", invocation=invocation(), why=off)
+        print(f"OFF: {off}")
+        return
+    last = next((parse(e["through"]) for e in reversed(entries) if e["event"] == "finished"), None)
+    start = now()
+    since = max(last or start - timedelta(days=7), start - timedelta(days=14))
+    failures, users, roots, files = defaultdict(lambda: defaultdict(list)), [], set(), 0
+    for path in transcripts(since):
+        root, files, cite = root_of(path), files + 1, os.path.relpath(path, SESSIONS)
+        parent = os.path.relpath(path, SESSIONS).count(os.sep) == 1
+        names = {}
+        with open(path, errors="replace") as fh:
+            for n, o in digest.records(fh):
+                at, m = parse(o.get("timestamp")), digest.as_dict(o.get("message"))
+                if not at or at < since or not m:
+                    continue
+                roots.add(root)
+                if m.get("role") == "user" and parent:
+                    users.append((root, f"{cite}:{n}", digest.clip(digest.text_of(m.get("content")), 700)))
+                elif m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                    for part in map(digest.as_dict, m["content"]):
+                        if part.get("type") == "toolCall":
+                            args = digest.as_dict(part.get("arguments"))
+                            names[part.get("id")] = (n, digest.clip(args.get("command") or args.get("path") or args, 220))
+                elif m.get("role") == "toolResult" and m.get("isError"):
+                    line, call = names.get(m.get("toolCallId"), (n, ""))
+                    sig = digest.signature(m.get("toolName"), digest.text_of(m.get("content")))
+                    failures[f"{m.get('toolName')} {sig}"][root].append(f"{cite}:{line} {call}")
+    out = LEADS
+    shutil.rmtree(out, ignore_errors=True)
+    os.mkdir(out, 0o700)
+    ranked = sorted(((sig, by) for sig, by in failures.items() if len(by) >= MIN_ROOTS), key=lambda kv: -len(kv[1]))
+    with open(os.path.join(out, "failures.txt"), "w") as fh:
+        for sig, by in ranked:
+            fh.write(f"## {len(by)} roots, {sum(map(len, by.values()))} calls: {sig}\n")
+            for root, cites in list(by.items())[:8]:
+                fh.write(f"  {root}: {cites[-1]}\n")
+    with open(os.path.join(out, "operator.txt"), "w") as fh:
+        for root, cite, text in users:
+            fh.write(f"## {root} {cite}\n{text}\n")
+    with open(RUN, "w") as fh:
+        json.dump({"started": start.isoformat(), "invocation": invocation()}, fh)
+    print(f"{since:%Y-%m-%d %H:%M} to {start:%Y-%m-%d %H:%M} UTC: {len(roots)} roots, {files} files")
+    print(f"{out}/failures.txt: {len(ranked)} failures seen in {MIN_ROOTS} or more roots")
+    print(f"{out}/operator.txt: {len(users)} messages in parent sessions, some of them sent by programs")
+
+
+# --- Ledger -----------------------------------------------------------------
+
+def proposals(entries):
+    """Each proposal with its latest state: open, accepted, rejected, landed, worked, failed or unclear."""
+    out = {}
+    for e in entries:
+        if e["event"] == "proposed":
+            out[e["id"]] = {**e, "state": "open"}
+        elif e["event"] == "answered":
+            out[e["id"]]["state"] = "accepted" if e["answer"] == "yes" else "rejected"
+        elif e["event"] == "landed":
+            out[e["id"]].update(state="landed", landed=e["at"])
+        elif e["event"] == "measured":
+            out[e["id"]]["state"] = e["result"]
+    return out
+
+
+def find(ident, *states):
+    p = proposals(ledger()).get(ident) or die(f"no proposal {ident}")
+    if p["state"] not in states:
+        die(f"{ident} is {p['state']}, not {' or '.join(states)}")
+    return p
+
+
+def off_reason(entries):
+    """Why the loop should stop, or None. Run 8 is judged once, as it finishes, so a late result can't undo it."""
+    verdict = next((e.get("off") or e["why"] for e in entries if e.get("off") or e["event"] == "stopped"), None)
+    runs = [e for e in entries if e["event"] == "finished"]
+    if not verdict and len(runs) >= IDLE_RUNS:
+        since = runs[-IDLE_RUNS]["at"]
+        if not any(e["event"] == "answered" and e["answer"] == "yes" and e["at"] > since for e in entries):
+            return f"nothing was accepted in {IDLE_RUNS} runs"
+    return verdict
+
+
+def due(p):
+    return p["state"] == "landed" and now() - parse(p["landed"]) >= timedelta(days=MEASURE_DAYS)
+
+
+def status():
+    entries = ledger()
+    all_ = proposals(entries)
+    runs = [e for e in entries if e["event"] == "finished"]
+    off = off_reason(entries)
+    print(f"{len(runs)} runs finished, the last on {runs[-1]['at'][:10] if runs else 'no date yet'}. " + (f"OFF: {off}" if off else "On."))
+    if runs and not off and now() - parse(runs[-1]["at"]) > timedelta(days=STALE_DAYS):
+        print(f"STALE: no run finished in {STALE_DAYS} days")
+    for p in all_.values():
+        note = " (measure it now)" if due(p) else ""
+        print(f"{p['id']}  {p['state']}{note}  {p['title']}")
+        if p["state"] in ("open", "accepted"):
+            print(f"    Seen in {p.get('roots')} sessions or cards. Cost: {p.get('cost')}\n    {p['home']}: {p['change']}")
+
+
+def cited(cite, since):
+    """(root, day) of a citation that points at a real entry in the window, or None."""
+    path, _, line = str(cite).rpartition(":")
+    full = os.path.realpath(os.path.join(SESSIONS, path))
+    if not line.isdigit() or "subagent-artifacts" in path or not full.startswith(os.path.realpath(SESSIONS) + os.sep) or not os.path.isfile(full):
+        return None
+    with open(full, errors="replace") as fh:
+        for n, o in digest.records(fh):
+            if n == int(line):
+                at = parse(o.get("timestamp"))
+                root = root_of(full)
+                said = digest.as_dict(o.get("message")).get("role") in ("user", "assistant", "toolResult")
+                return (root, at.date()) if said and at and since <= at <= now() and root else None
+    return None
+
+
+def other_family():
+    with open(SETTINGS) as fh:
+        return [m for m in json.load(fh)["enabledModels"] if not re.search("claude|anthropic", m, re.I)]
+
+
+def compiled(pattern):
+    try:
+        return re.compile(pattern)
+    except (re.error, TypeError):
+        die(f"not a valid pattern: {pattern}")
+
+
+def propose(path):
+    try:
+        with open(path) as fh:
+            r = json.load(fh)
+    except (OSError, ValueError):
+        die("the proposal file is missing or is not JSON")
+    entries, no = ledger(), []
+    known = proposals(entries)
+    for key in ("id", "title", "home", "change", "cost", "covered", "since"):
+        if not isinstance(r.get(key), str) or not r[key].strip():
+            no.append(f"{key} is required")
+    if no:
+        die("refused: " + "; ".join(no))
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{2,40}", r["id"]):
+        no.append("id must be a short slug")
+    if r["id"] in known:
+        no.append(f"{r['id']} was already proposed and is {known[r['id']]['state']}")
+    last = next((e["at"] for e in reversed(entries) if e["event"] == "finished"), "")
+    if sum(e["event"] == "proposed" and e["at"] > last for e in entries) >= MAX_PER_RUN:
+        no.append(f"this run already proposed {MAX_PER_RUN}")
+    if sum(p["state"] == "open" for p in known.values()) >= MAX_WAITING:
+        no.append(f"{MAX_WAITING} proposals already wait for an answer")
+    since = parse(r["since"])
+    if not since:
+        die("refused: since must be an ISO time: when the last fix for this landed, or the start of the window")
+    since = max(since, now() - timedelta(days=28))
+    if r.get("hit"):
+        _, hits = rate(compiled(r["hit"]), compiled(r.get("could") or ""), since, now())
+        seen = {(root, at.date()) for root, found in hits.items() for at, _ in found}
+    else:
+        found = [cited(c, since) for c in r.get("cites") or []]
+        if None in found:
+            no.append("a cite does not point at an entry since that time")
+        seen = {f for f in found if f}
+    roots, days = {s[0] for s in seen}, {s[1] for s in seen}
+    if len(roots) < MIN_ROOTS or len(days) < MIN_DAYS:
+        no.append(f"seen in {len(roots)} roots on {len(days)} days since then; it needs {MIN_ROOTS} on {MIN_DAYS}")
+    c = digest.as_dict(r.get("challenge"))
+    if c.get("verdict") != "stands" or c.get("model") not in other_family() or len(str(c.get("reason", ""))) < 20:
+        no.append("a named, enabled model from another family must have failed to disprove it, with its reason")
+    if any(digest.redact(str(v)) != str(v) for v in r.values()):
+        no.append("it contains something that looks like a secret")
+    if no:
+        die("refused: " + "; ".join(no))
+    keep = {k: r[k] for k in ("id", "title", "home", "change", "cost", "covered", "since", "hit", "could", "cites", "skill", "challenge") if r.get(k)}
+    record("proposed", **keep, roots=len(roots), days=len(days))
+    print(f"{r['id']} recorded: {len(roots)} roots on {len(days)} days")
+
+
+def landed_window(p):
+    """When the fix landed and when its trial ended. Dies while the trial is still running."""
+    start = parse(p["landed"])
+    end = start + timedelta(days=MEASURE_DAYS)
+    if now() < end:
+        die(f"{p['id']} landed {start:%Y-%m-%d}; measure it from {end:%Y-%m-%d}")
+    return start, end
+
+
+def settle(p, before, able_before, after, able, loads, why=None):
+    """Record the verdict. A fix worked when its share of roots at least halved; a skill must also have been loaded."""
+    counts = f"{before} of {able_before} roots before, {after} of {able} after"
+    if able < MEASURE_ROOTS or not before:
+        result = "unclear"
+    else:
+        result = "worked" if after / able <= before / able_before / 2 else "failed"
+    if p.get("skill"):
+        counts += f"; {len(loads)} roots loaded {p['skill']}"
+        if result == "worked" and len(loads) < 2:
+            result = "failed"
+    record("measured", id=p["id"], result=result, counts=counts, **({"why": digest.redact(why)} if why else {}))
+    print(f"{p['id']}: {result}. {counts}")
+
+
+def measure(ident):
+    p = find(ident, "landed")
+    if not p.get("hit"):
+        die(f"{ident} has no pattern to count. Read the sessions since it landed, then use judge")
+    start, end = landed_window(p)
+    hit, could = compiled(p["hit"]), compiled(p.get("could") or "")
+    able_before, before = rate(hit, could, start - timedelta(days=MEASURE_DAYS), start)
+    able, after = rate(hit, could, start, end)
+    settle(p, len(before), len(able_before), len(after), len(able), p.get("skill") and read_by(p["skill"], start, end) & able)
+
+
+def judge(ident, before, after, why, roots):
+    p = find(ident, "landed")
+    if p.get("hit"):
+        die(f"{ident} can be counted; use measure")
+    start, end = landed_window(p)
+    counts = [re.fullmatch(r"(\d+)/(\d+)", c) for c in (before, after)]
+    if not all(counts) or any(int(c[1]) > int(c[2]) for c in counts):
+        die("give both counts as roots that hit it over roots that could have, such as 4/30 1/20")
+    if p.get("skill") and len(set(roots)) != int(counts[1][2]):
+        die("for a skill, also list each root that could have hit it after it landed")
+    settle(p, *(int(n) for c in counts for n in c.groups()), p.get("skill") and read_by(p["skill"], start, end) & set(roots), why)
+
+
+def read_by(skill, since, until):
+    """Roots that opened the skill."""
+    out = set()
+    for path in transcripts(since):
+        asked = set()
+        with open(path, errors="replace") as fh:
+            for _, o in digest.records(fh):
+                at, m = parse(o.get("timestamp")), digest.as_dict(o.get("message"))
+                if not at or not since <= at < until:
+                    continue
+                if m.get("role") == "assistant" and isinstance(m.get("content"), list):
+                    asked |= {p.get("id") for p in map(digest.as_dict, m["content"]) if p.get("type") == "toolCall"
+                              and str(p.get("name")).lower() == "read" and str(digest.as_dict(p.get("arguments")).get("path", "")).endswith(f"/{skill}/SKILL.md")}
+                elif m.get("role") == "toolResult" and m.get("toolCallId") in asked and not m.get("isError"):
+                    out.add(root_of(path))
+    return out
+
+
+def finish(summary):
+    try:
+        with open(RUN) as fh:
+            run = json.load(fh)
+    except (OSError, ValueError):
+        run = {}
+    if not run or run["invocation"] != invocation():
+        die("this run has not read its leads; run leads first")
+    entries = ledger()
+    worked = sum(p["state"] == "worked" and not p.get("pilot") for p in proposals(entries).values())
+    last = sum(e["event"] == "finished" for e in entries) + 1 == OFF_RUN and worked < OFF_WORKED
+    off = {"off": f"{worked} fixes worked by run {OFF_RUN}, and it needed {OFF_WORKED}"} if last else {}
+    record("finished", through=run["started"], invocation=invocation(), summary=digest.redact(summary), **off)
+    os.remove(RUN)
+    shutil.rmtree(LEADS, ignore_errors=True)
+    print(f"OFF: {off['off']}" if off else "Finished.")
+
+
+def check_finished():
+    if not invocation() or not any(e["event"] in ("finished", "stopped") and e.get("invocation") == invocation() for e in ledger()):
+        die("this run did not finish")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    add = lambda name, *args: [p := sub.add_parser(name), [p.add_argument(a) for a in args]][0]
+    add("leads")
+    r = add("rate", "hit")
+    r.add_argument("--could", default="")
+    r.add_argument("--days", type=int, default=7)
+    add("status")
+    add("propose", "file")
+    a = add("answer", "id")
+    a.add_argument("answer", choices=["yes", "no"])
+    a.add_argument("words")
+    add("landed", "id", "commit")
+    add("measure", "id")
+    add("judge", "id", "before", "after", "why").add_argument("roots", nargs="*")
+    add("finish", "summary")
+    add("check-finished")
+    o = ap.parse_args()
+    if o.cmd == "leads":
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        leads()
+    elif o.cmd == "rate":
+        able, hits = rate(compiled(o.hit), compiled(o.could), now() - timedelta(days=o.days), now())
+        print(f"{len(hits)} of {len(able)} roots, {sum(map(len, hits.values()))} calls")
+        for root, found in sorted(hits.items(), key=lambda kv: kv[1][0][0])[:12]:
+            print(f"  {root} {found[0][0]:%Y-%m-%d} {found[0][1]}")
+    elif o.cmd == "status":
+        status()
+    elif o.cmd == "propose":
+        propose(o.file)
+    elif o.cmd == "answer":
+        find(o.id, "open")
+        record("answered", id=o.id, answer=o.answer, words=digest.redact(o.words))
+    elif o.cmd == "landed":
+        find(o.id, "accepted")
+        record("landed", id=o.id, commit=o.commit)
+    elif o.cmd == "measure":
+        measure(o.id)
+    elif o.cmd == "judge":
+        judge(o.id, o.before, o.after, o.why, o.roots)
+    elif o.cmd == "finish":
+        finish(o.summary)
+    else:
+        check_finished()
+
+
+if __name__ == "__main__":
+    main()

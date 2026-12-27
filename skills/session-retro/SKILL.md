@@ -2,12 +2,14 @@
 name: session-retro
 description: >-
   Close-read Pi session transcripts and propose workflow fixes. Finds failed tool calls and their common causes, the same command or script written again and again, and asks to the operator that the agent could have settled itself.
-  Use for "review this session", "retro on session X", "why did that session go badly", "what do my agents keep getting wrong", "/session-retro", or an audit of the last N sessions in a repo.
+  Use for "review this session", "retro on session X", "why did that session go badly", "what do my agents keep getting wrong", "/session-retro", or an audit of the last N sessions in a repo. Also use when the retro-loop timer starts you, or when the operator answers one of its proposals.
 ---
 
 # Session retro
 
 Find where the workflow cost agents turns, and propose the smallest change that stops it recurring. Each fix goes in an instruction, a guard, a tool, or a script, at the narrowest layer that covers it.
+
+For the unattended weekly run, or an answer to one of its proposals, follow [references/weekly.md](references/weekly.md) instead of the steps below.
 
 ## 1. Pick the sessions
 
