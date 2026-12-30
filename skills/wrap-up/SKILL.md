@@ -27,7 +27,7 @@ Running this skill approves the following for work this session created. Do it n
 
 Ask first about anything else, including:
 
-- production deploys, releases, spending, and messages to other people
+- production deploys, releases, spending beyond a standing approval, and messages to other people
 - force-pushing any branch
 - deleting unmerged work, the only copy of something, or anything this session didn't create
 - new work the user hasn't asked for, and product choices

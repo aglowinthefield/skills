@@ -84,7 +84,7 @@ The agent instructions decide what's granted. Under the usual grants, these neve
 
 These do:
 
-- spending money, or deleting work the agent didn't create
+- spending money beyond a standing approval, or deleting work the agent didn't create
 - releasing or publishing, unless a repo's AGENTS.md or a skill grants standing approval
 - acting in someone else's repo without a grant
 - a product or taste call with no stated preference
